@@ -18,7 +18,7 @@ Cube及Vector类型指令的cycle占比数据ArithmeticUtilization.csv，建议�
 |字段名|字段解释|
 |---|---|
 |block_id|Task运行切分数量，对应Task运行时配置的核数。|
-|sub_block_id|Block上Vector\Cube核的ID。|
+|sub_block_id|Block上Vector/Cube核的ID。|
 |aic_time(us)|该Task被分配到每个AI Cube Core计算单元上后，每个AI Cube Core计算单元上的执行时间，单位us。|
 |aic_total_cycles|该Task被分配到每个AI Cube Core计算单元上后，每个AI Cube Core计算单元上的执行的cycle总数。|
 |aiv_time(us)|该Task被分配到每个AI Vector Core计算单元上后，每个AI Vector Core计算单元上的执行时间，单位us。|
@@ -334,10 +334,10 @@ L0A/L0B/L0C采集内存读写带宽速率数据MemoryL0.csv。详情介绍请参
 |aic_total_cycles|该Task被分配到每个AI Cube Core计算单元上后，每个AI Cube Core计算单元上的执行的cycle总数。|
 |aiv_time(us)|该Task被分配到每个AI Vector Core计算单元上后，每个AI Vector Core计算单元上的执行时间，单位us。|
 |aiv_total_cycles|该Task被分配到每个AI Vector Core计算单元上后，每个AI Vector Core计算单元上的执行的cycle总数。|
-|aic_l0a_read_bw(GB/s)|代表本算子中l0a读取其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
-|aic_l0a_write_bw(GB/s)|代表本算子中l0a写入其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
-|aic_l0b_read_bw(GB/s)|代表本算子中l0b读取其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
-|aic_l0b_write_bw(GB/s)|代表本算子中l0b写入其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
+|aic_l0a_read_bw(GB/s)|代表本算子中l0a单元读取其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
+|aic_l0a_write_bw(GB/s)|代表本算子中l0a单元写入其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
+|aic_l0b_read_bw(GB/s)|代表本算子中l0b单元读取其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
+|aic_l0b_write_bw(GB/s)|代表本算子中l0b单元写入其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
 |aic_l0c_read_bw_cube(GB/s)|代表Cube从l0c读取的数据量对应total cycle的带宽速率，单位GB/s。|
 |aic_l0c_write_bw_cube(GB/s)|代表Cube向l0c写入的数据量对应total cycle的带宽速率，单位GB/s。|
 <!-- end id10 -->
@@ -441,7 +441,7 @@ mte/vector/scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 |aiv_ub_read_bw_vector(GB/s)|代表Vector从UB读取的数据量对应total cycle的带宽速率，单位GB/s。|
 |aiv_ub_write_bw_vector(GB/s)|代表Vector向UB写入的数据量对应total cycle的带宽速率，单位GB/s。|
 |aiv_ub_write_bw_gm(GB/s)|代表GM向UB写入的数据量对应total cycle的带宽速率，单位GB/s。|
-|aiv_ub_read_bw_gm(GB/s)|代表GM向UB读取的数据量对应total cycle的带宽速率，单位GB/s。|
+|aiv_ub_read_bw_gm(GB/s)|代表GM从UB读取的数据量对应total cycle的带宽速率，单位GB/s。|
 <!-- end id14 -->
 
 ## OpBasicInfo（算子基础信息）
@@ -478,7 +478,7 @@ mte/vector/scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 
 关键字段说明与[OpBasicInfo（算子基础信息）](#opbasicinfo算子基础信息)保持一致。
 
-# PipeUtilization（计算单元和搬运单元耗时占比）
+## PipeUtilization（计算单元和搬运单元耗时占比）
 
 采集计算单元和搬运单元耗时和占比数据PipeUtilization.csv。建议优化数据搬运逻辑，提高带宽利用率。详情介绍请参见下表中的字段说明。
 
@@ -583,7 +583,6 @@ mte/vector/scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 
 |字段名|字段解释|
 |--|--|
-
 |block_id|Task运行切分数量，对应Task运行时配置的核数。|
 |sub_block_id|Task运行使用的每个block名称和序号。|
 |aic_time(us)|该Task被分配到每个AI Cube Core计算单元上后，每个AI Cube Core计算单元上的执行时间，单位us。|

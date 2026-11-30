@@ -41,7 +41,7 @@ MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析�
 
 - 请参考[MindStudio Ops Profiler安装指南](../install_guide/msopprof_install_guide.md)，完成相关环境变量的配置。
 - 仿真器库的默认加载目录因平台而异：Ascend 950PR&950DT系列产品默认加载`${INSTALL_DIR}/tools/simulator/<soc-version>/camodel`目录下的仿真器库；Atlas A2系列产品和Atlas A3系列产品默认加载`${INSTALL_DIR}/tools/simulator/<soc-version>/lib`目录下的仿真器库。未指定--soc-version参数时，可通过`LD_LIBRARY_PATH`环境变量指定自定义的仿真器库目录，以更改仿真器来源。
-- 若要使用MindStudio Insight进行查看时，需要单独安装MindStudio Insight软件包，具体下载链接请参见[MindStudio Insight安装指南](https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/install_guide/mindstudio_insight_install_guide.md)。
+- 若要使用MindStudio Insight进行查看时，需要单独安装MindStudio Insight软件包，具体下载链接请参见[MindStudio Insight安装指南](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/zh/install_guide/mindstudio_insight_install_overview.md)。
 - 针对Atlas A2系列产品，若要使用[模板库](https://gitcode.com/cann/catlass/blob/master/scripts/build.sh)进行仿真，编译脚本需增加选项--simulator，以simulator模式编译算子。具体操作请参见[样例](https://gitcode.com/cann/catlass/blob/master/docs/zh/1_Practice/evaluation/performance_tools.md)。
 
     ```shell
@@ -56,7 +56,7 @@ MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析�
 ## 注意事项
 
 - msOpProf工具的使用依赖CANN包中的msopprof可执行文件，该文件中的接口使用和msopprof一致，该文件为CANN包自带，无需单独安装。
-- 通过键盘输入“CTRL+C”后，算子执行将会被停止，工具会根据当前已有信息生成性能数据文件。若不需要生成该文件，可再次键盘输入“CTRL+C”指令。
+- 通过键盘输入“CTRL+C”后，算子执行将会被停止，工具会根据当前已有信息生成性能数据文件。若不需要生成该文件，可再次在键盘输入“CTRL+C”指令。
 - 若未指定--output参数，需确保其他用户不具备当前路径的上一级目录的写入权限。
 - 使用msopprof simulator之前，用户需保证app功能正常。
 - 不支持在同一个Device侧同时拉起多个性能采集任务。
@@ -66,7 +66,7 @@ MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析�
     - 不建议进行高危操作（删除文件、删除目录、修改密码及提权命令等），避免安全风险。
 - 仿真器库的默认加载目录因平台而异：Ascend 950PR&950DT系列产品必须通过`--soc-version`指定芯片类型，不支持通过`LD_LIBRARY_PATH`选择仿真器。此时，若应用程序二进制通过`DT_RPATH`链接`${INSTALL_DIR}/tools/simulator/<soc-version>/lib`目录下的仿真库，则使用该`lib`目录；其他情况使用`--soc-version`所指定仿真器下的`camodel`目录。Atlas A2系列产品和Atlas A3系列产品默认加载`${INSTALL_DIR}/tools/simulator/<soc-version>/lib`目录；未指定`--soc-version`时，仍可通过`LD_LIBRARY_PATH`指定仿真器库。
 - Ascend 950PR&950DT系列产品支持npu模式编译或sim模式编译的AscendC算子运行仿真，若算子以npu模式编译，则使用`${INSTALL_DIR}/tools/simulator/<soc-version>/camodel`目录仿真器运行仿真，若以sim模式编译，则根据编译时链接的仿真库动态选择仿真器。
-- Ascend950DT系列产品拉起仿真，若算子目录下存在log目录或者仿真运行过程中中断程序，可能会写入部分仿真器运行日志，对用户无需感知，可以直接删除。
+- Ascend 950PR&950DT系列产品拉起仿真，若算子目录下存在log目录或者仿真运行过程中中断程序，可能会写入部分仿真器运行日志，对用户无需感知，可以直接删除。
 
 ## 命令参考
 
@@ -169,7 +169,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 <tr id="zh-cn_topic_0000002016036877_row17115153411335"><td class="cellrowborder" valign="top" width="25.232523252325233%" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000002016036877_p151151034143316">--mstx</p>
 </td>
 <td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p197151054181117">该参数决定算子调优工具是否使能用户代码程序中使用的mstx API。</p>
-<p id="zh-cn_topic_0000002016036877_p161151134173317">默认为off，表示关闭对mstx API的使能。</p>
+<p id="zh-cn_topic_0000002016036877_p161151134173317">默认为false，表示关闭对mstx API的使能。</p>
 <p id="zh-cn_topic_0000002016036877_p18115834193315">当配置--mstx=true，算子调优工具将会使能用户代码程序中使用的mstx API。</p>
 <p id="zh-cn_topic_0000002016036877_p151157346336">具体举例如下：</p>
 <pre class="code_wrap" id="zh-cn_topic_0000002016036877_screen811523463318">msopprof simulator --soc-version=Ascendxxxyy --mstx=true ./add_custom <span>// </span>xxxyy为用户实际使用的具体芯片类型</pre>
@@ -180,7 +180,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 </tr>
 <tr id="zh-cn_topic_0000002016036877_row51167346334"><td class="cellrowborder" valign="top" width="25.232523252325233%" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000002016036877_p191169342330">--mstx-include</p>
 </td>
-<td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p20116734123316">该参数支持在<span>msOpProf</span>工具使能用户指定mstx API。</p>
+<td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p20116734123316">该参数支持在<span>msOpProf</span>工具中使能用户指定mstx API。</p>
 <p id="zh-cn_topic_0000002016036877_p17496184815597">若不配置，则默认使能所有用户代码中使用的mstx API。</p>
 <p id="zh-cn_topic_0000002016036877_p21163341332">若配置，--mstx-include仅使能用户指定的mstx API。--mstx-include的输入为用户调用mstx函数时传入的message字符串，多个字符串需使用"|"拼接。</p>
 <p id="zh-cn_topic_0000002016036877_p15116334153320">具体举例如下：</p>
@@ -466,7 +466,7 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
 
 - Chrome浏览器
 
-    在Chrome浏览器中输入“chrome://tracing”地址，并将通过msopprof simulator运行模式生成指令流水图文件（trace.json）拖到空白处打开，键盘上输入快捷键（W：放大，S：缩小，A：左移，D：右移）可进行查看。关键字段说明如[**表 1**  关键字段说明](#关键字段说明)。
+    在Chrome浏览器中输入“chrome://tracing”地址，并将通过msopprof simulator运行模式生成指令流水图文件（trace.json）拖到空白处打开，在键盘上输入快捷键（W：放大，S：缩小，A：左移，D：右移）可进行查看。关键字段说明如[**表 1**  关键字段说明](#关键字段说明)。
 
     **表 1**  关键字段说明<a id="关键字段说明"></a>
 
@@ -492,7 +492,7 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
 
 - MindStudio Insight
 
-    将生成的trace.json文件或visualize\_data.bin文件可导入MindStudio Insight进行可视化呈现。
+    将生成的trace.json文件或visualize\_data.bin文件导入MindStudio Insight进行可视化呈现。
 
     MindStudio Insight工具以时序图方式为用户提供指令在昇腾AI处理器上的运行情况，用户可通过分析时序图中的指令详情、指令执行时间、指令关联代码的调用栈及指令/流水间同步连线等信息，识别微观指令的时序优化点。通过观察Timeline的流水排布等信息判断算子运行过程中可能存在的性能问题，如指令间未能有效并行等。
 
@@ -506,7 +506,7 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
     **图 2**  scalar耗时展示<a id="scalar耗时展示"></a>
     ![](../figures/仿真流水图展示scalar耗时.png "scalar耗时展示")
 
-    - 通过设置`--aic-metrics=overhead`来控制scalar头开销功能是否使能。
+    - 通过设置`--aic-metrics=Overhead`来控制scalar头开销功能是否使能。
     - scalar头开销的时间可以划分为cache和ccu两部分开销。cache_time表示指令从icache发出到进入IQ的时间，ccu_time表示指令从进入IQ到pop出去的时间。
 
     **图 3**  同步指令连线展示<a id="同步指令连线展示"></a>
@@ -567,7 +567,7 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
 
 ### 功能说明
 
-通过msopprof simulator运行模式生成的visualize\_data.bin文件可通过MindStudio Insight进行可视化呈现。界面支持查看算子MTE日志通路的内存带宽在时序上的统计分析能力，可协助开发者识别算子各阶段的带宽使用状况，并分析带宽优化的可行性。
+通过msopprof simulator运行模式生成的visualize\_data.bin文件可通过MindStudio Insight进行可视化呈现。界面支持查看算子MTE各通路的内存带宽在时序上的统计分析能力，可协助开发者识别算子各阶段的带宽使用状况，并分析带宽优化的可行性。
 
 **注意事项**
 

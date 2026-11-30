@@ -19,8 +19,8 @@
 
     算子核函数中，可通过将TPipe中InitBuffer的第二个参数（BUFFER\_NUM）值从1修改为2，开启double buffer，InitBuffer的使用可参考《Ascend C算子开发接口》中的“基础API \> 内存管理与同步控制 \> TPipe \>  [InitBuffer](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/zh/api/SIMD-API/basic_api/resource_management/TPipe/InitBuffer.md)”章节。
 
-    ```shell
-    constexpr int32_t BUFFER_NUM = 2;        # tensor num for each queue
+    ```cpp
+    constexpr int32_t BUFFER_NUM = 2;        // tensor num for each queue
     ...
     pipe.InitBuffer(inQueueY, BUFFER_NUM, 1024 * sizeof(half));
     ...
@@ -121,7 +121,7 @@ mstx.range_end(range2_id)
         msopprof --replay-mode=range --mstx=true --launch-count=10 python3 test.py
         ```
 
-    2. 工具将会先后执行“range1”和“range2”范围级重放，生成Sub、Mul、Div、Abs、Add算子的调优数据，每次重放算子之间的L2Cache信息会保留，但两次重放的L2Cache信息互相独立。但因为“range2”和“range3”存在范围交叉，则仅第一个范围生效，“range3”将无效。具体性能文件介绍请参考[表4 msOpProf模式文件介绍](../user_guide/msopprof_user_guide.md#工具使用)。
+    2. 工具将会先后执行“range1”和“range2”范围级重放，生成Sub、Mul、RealDiv、Abs、Add算子的调优数据，每次重放算子之间的L2Cache信息会保留，但两次重放的L2Cache信息互相独立。但因为“range2”和“range3”存在范围交叉，则仅第一个范围生效，“range3”将无效。具体性能文件介绍请参考[表4 msOpProf模式文件介绍](../user_guide/msopprof_user_guide.md#工具使用)。
 
         ```text
         OPPROF_{timestamp}_XXX

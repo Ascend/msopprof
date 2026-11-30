@@ -14,7 +14,7 @@ msOpProf 工具用于采集和分析运行在昇腾 AI 处理器上的算子的�
 
 ### 2.1【环境】必备环境准备（强制前置 ⚠️）
 
-🛑 **本节为强制前置步骤！跳过将导致后续操作大量出现失败。**  
+🛑 **本节为强制前置步骤！跳过将导致后续操作出现大量失败。**  
 本教程**仅支持**标准化 CANN 容器环境，不兼容裸机、虚拟机或其他非标准容器部署。
 
 #### 2.1.1 安装 CANN 容器环境
@@ -27,7 +27,7 @@ msOpProf 工具用于采集和分析运行在昇腾 AI 处理器上的算子的�
 
 #### 2.1.2 执行环境自检脚本（必须通过！）
 
-在如下正式体验前，请**全文复制下方整段脚本**，粘贴到终端执行，只有输出全部显示为 [PASS] 才能继续：
+在正式体验前，请**全文复制下方整段脚本**，粘贴到终端执行，只有输出全部显示为 [PASS] 才能继续：
 
 ```bash
 # 1. 容器环境检查
@@ -73,7 +73,7 @@ MY_OP_PKG=$(find ./build_out -maxdepth 1 -name "custom_opp_*.run" | head -1) && 
 > **知识点：上板和仿真采集信息的区别**   
 > 上板：可精确捕获算子运行耗时、各 Pipe 使用情况、内存带宽、Cache 行为等真实硬件特性，而这些往往是仿真器难以高保真复现的关键指标。   
 > 仿真：在指令流追踪、代码热点定位等方面提供更完整、稳定的分析能力，但对内存访问延迟、带宽瓶颈等硬件相关行为的模拟精度有限。    
-> 因此，建议结合两种方式，互补优势，实现全面性能诊断。若某些场景下您没有真实硬件（NPU 卡），可以使用仿真模式进行初步的性能估算和热点分析。
+> 因此，建议结合两种方式，优势互补，实现全面性能诊断。若某些场景下您没有真实硬件（NPU 卡），可以使用仿真模式进行初步的性能估算和热点分析。
 
 ##### 2.3.2.1 上板性能采集
 
@@ -122,7 +122,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=./msopprof_output_sim ./ex
 
 ##### 2.3.4.1 安装 MindStudio Insight
 
-请参考<a href="https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/install_guide/mindstudio_insight_install_guide.md" target="_blank">《MindStudio Insight工具文档》</a>安装 Insight 工具。
+请参考《[MindStudio Insight工具文档](https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/install_guide/mindstudio_insight_install_overview.md)》安装 Insight 工具。
 
 ##### 2.3.4.2 用 MindStudio Insight 查看
 

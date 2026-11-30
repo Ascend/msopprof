@@ -74,7 +74,7 @@ Kernel直调场景，详细信息可参考《Ascend C算子开发指南》中“
 
     > [!NOTE]
     >
-    > 其它算子调用场景下获取的性能数据文件，可使用相同方式查看。
+    > 其他算子调用场景下获取的性能数据文件，可使用相同方式查看。
 
 ## 采集API调用单算子的性能数据
 
@@ -190,7 +190,7 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
 
     > [!NOTE]
     >
-    > 该样例算子已经去除了其它非triton算子的冗余计算，仅保留一个需要采集仿真性能的triton算子add_kernel，可极大节约仿真运行的整体耗时。即使指定了--kernel-name的情况下，仿真器仍会按照算子顺序依次运行，因此建议仿真运行前减少非必要的算子。
+    > 该样例算子已经去除了其他非triton算子的冗余计算，仅保留一个需要采集仿真性能的triton算子add_kernel，可极大节约仿真运行的整体耗时。即使指定了--kernel-name的情况下，仿真器仍会按照算子顺序依次运行，因此建议仿真运行前减少非必要的算子。
 
 ## 采集catlass算子的性能数据
 
@@ -372,7 +372,7 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
 
 展示如何使用msOpProf工具来上板调优一个MC2算子，并生成通算流水图。
 
-本示例以Ascend CL单算子调用为例，其他调用场景请参见《[Ascend C算子开发指南](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/zh/guide/getting_started/ascend_c_overview_and_learning_path.md)》。
+本示例以Ascend C单算子调用为例，其他调用场景请参见《[Ascend C算子开发指南](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/zh/guide/getting_started/ascend_c_overview_and_learning_path.md)》。
 
 **前期准备**
 
