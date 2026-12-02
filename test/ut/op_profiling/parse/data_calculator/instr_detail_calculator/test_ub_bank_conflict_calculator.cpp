@@ -248,6 +248,127 @@ TEST(UbBankConflict, PeerGrantDirectionAndPeerPcUseBankTime)
     EXPECT_NE(args["ub_bank_conflict_locations"].get<std::string>().find("Type: Unknown"), std::string::npos);
     EXPECT_TRUE(ambiguous.byExecution.at({2, 8}).counts.read.incomplete);
 }
+TEST(UbBankConflict, SamePcRequestsRemainPeersAndClassifyReadAndWriteOpponents)
+{
+    Input in;
+    for (uint64_t id : {1, 2, 3, 4}) {
+        in.Map(id, id <= 2 ? 4 : id * 4);
+        in.Access(id, 100, 4, id <= 2 ? 0 : 2);
+        auto grant = Wire(Common::UbReqLogKind::GRANT, id);
+        std::strcpy(grant.description, id <= 2 ? "RD" : "RMW_WR");
+        in.raw.logs.push_back(grant);
+    }
+    in.Access(1, 100, 4, 0); // A duplicate BANK must not create a second request.
+    const auto result = in.Calculate();
+    const auto &first = result.byExecution.at({1, 4});
+    EXPECT_EQ(first.counts.total.Value(), "3");
+    EXPECT_EQ(first.counts.read.Value(), "1");
+    EXPECT_EQ(first.counts.write.Value(), "2");
+    EXPECT_EQ(first.peerLocations.at(UbBankPeerLocation{true, 4, 4, {0}, {0}, UbBankDirection::READ}), 1U);
+    EXPECT_EQ(result.byPc.at(4).total.Value(), "6");
+    EXPECT_EQ(result.byPc.at(4).read.Value(), "2");
+    EXPECT_EQ(result.byPc.at(4).write.Value(), "4");
+    const auto &writer = result.byExecution.at({3, 12}).counts;
+    EXPECT_EQ(writer.read.Value(), "2");
+    EXPECT_EQ(writer.write.Value(), "1");
+    nlohmann::json args;
+    AddUbBankArgs(args, Row(1, 4), &result);
+    EXPECT_EQ(args["ub_bank_conflicts"], "3 (Read: 1, Write: 2)");
+    auto unknown = Wire(Common::UbReqLogKind::GRANT, 4);
+    std::strcpy(unknown.description, "UNKNOWN");
+    in.raw.logs.push_back(unknown);
+    const auto partial = in.Calculate().byExecution.at({1, 4}).counts;
+    EXPECT_EQ(partial.total.Value(), "3");
+    EXPECT_EQ(partial.read.Value(), "1（数据不完整）");
+    EXPECT_EQ(partial.write.Value(), "1（数据不完整）");
+}
+TEST(UbBankConflict, TimelineLocationsPreserveBanksWithoutMultiplyingBgConflicts)
+{
+    Input in;
+    in.Map(1, 4); in.Map(2, 8); in.Map(3, 8);
+    in.Access(1, 100, 4, 0); in.Access(1, 100, 4, 1); in.Access(1, 100, 4, 0);
+    in.Access(2, 100, 4, 2); in.Access(3, 100, 4, 2);
+    in.Access(1, 101, 4, 0); in.Access(2, 101, 4, 2);
+    in.Access(1, 100, 5, 7); in.Access(2, 100, 5, 8);
+    in.Access(1, 102, 6, 0); in.Access(2, 103, 6, 0);
+    for (uint64_t id : {2, 3}) {
+        auto grant = Wire(Common::UbReqLogKind::GRANT, id);
+        std::strcpy(grant.description, id == 2 ? "RD" : "WR");
+        in.raw.logs.push_back(grant);
+    }
+    const auto result = in.Calculate();
+    EXPECT_EQ(result.byPc.at(4).total.Value(), "4");
+    EXPECT_EQ(result.byPc.at(8).total.Value(), "6");
+    const auto &locations = result.byExecution.at({1, 4}).peerLocations;
+    ASSERT_EQ(locations.size(), 4U);
+    uint64_t sum = 0;
+    for (const auto &entry : locations) { sum += entry.second; }
+    EXPECT_EQ(sum, result.byExecution.at({1, 4}).counts.total.count);
+    nlohmann::json args;
+    AddUbBankArgs(args, Row(1, 4), &result);
+    EXPECT_EQ(args.count("ub_bank_conflict_peer_pcs"), 0U);
+    EXPECT_EQ(args.count("ub_bank_read_conflicts"), 0U);
+    EXPECT_EQ(args.count("ub_bank_write_conflicts"), 0U);
+    EXPECT_EQ(args.size(), 2U);
+    EXPECT_EQ(args["ub_bank_conflict_locations"],
+        "PC 0x8 | Type: Read/Write | Conflicts: 4 | Banks (self -> peer): "
+        "BG 4 [0, 1] -> [2], [0] -> [2]; BG 5 [7] -> [8]");
+    AddUbBankArgs(args, Row(3, 8), &result);
+    EXPECT_EQ(args["ub_bank_conflict_locations"],
+        "PC 0x4 | Type: Unknown | Conflicts: 1 | Banks (self -> peer): BG 4 [2] -> [0, 1]\n"
+        "PC 0x8 | Type: Read | Conflicts: 1 | Banks (self -> peer): BG 4 [2] -> [2]");
+    EXPECT_EQ(result.byExecution.at({3, 8}).peerLocations.size(), 2U);
+    nlohmann::json missing;
+    AddUbBankArgs(missing, Row(99, 4), &result);
+    EXPECT_TRUE(missing.empty());
+    Input zero; zero.Map(1, 4); zero.Access(1);
+    const auto noConflict = zero.Calculate();
+    AddUbBankArgs(args, Row(1, 4), &noConflict);
+    EXPECT_EQ(args["ub_bank_conflict_locations"], "[]");
+    EXPECT_EQ(args["ub_bank_conflicts"], "0 (Read: 0, Write: 0)");
+    UbBankConflictTable many;
+    auto &execution = many.byExecution[{1, 4}];
+    execution.counts.total = UbBankMetric{107, true, false};
+    for (uint64_t i = 0; i < 100; ++i) {
+        execution.peerLocations[{true, i * 4, static_cast<uint32_t>(i % 8), {0}, {2}, UbBankDirection::UNKNOWN}] = 1;
+    }
+    execution.peerLocations[{true, UINT64_MAX, UINT32_MAX, {1}, {3}, UbBankDirection::UNKNOWN}] = 7;
+    AddUbBankArgs(args, Row(1, 4), &many);
+    const auto text = args["ub_bank_conflict_locations"].get<std::string>();
+    EXPECT_EQ(text.find("PC 0xffffffffffffffff | Type: Unknown | Conflicts: 7 |"), 0U);
+    EXPECT_NE(text.find("PC 0 | Type: Unknown | Conflicts: 1 |"), std::string::npos);
+    EXPECT_NE(text.find("PC 0x18c | Type: Unknown | Conflicts: 1 |"), std::string::npos);
+    EXPECT_EQ(std::count(text.begin(), text.end(), '\n'), 100);
+    size_t conflicts = 0;
+    for (size_t pos = 0; (pos = text.find("Conflicts:", pos)) != std::string::npos; ++pos) {
+        ++conflicts;
+    }
+    EXPECT_EQ(conflicts, 101U);
+
+}
+
+TEST(UbBankConflict, RequestMappingCanArriveLast)
+{
+    Input in; in.Access(1); in.Access(2); in.Block(); in.Map(1,4); in.Map(2,8);
+    EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(), "1");
+    in.Map(1,12);
+    EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(), "N/A（数据不完整）");
+}
+TEST(UbBankConflict, MissingMappingDoesNotManufacturePcZero)
+{
+    Input in; in.Map(1,4); in.Access(1); in.Access(2); in.Block();
+    const auto result=in.Calculate();
+    EXPECT_EQ(result.byPc.count(0),0U);
+    EXPECT_EQ(result.byPc.at(4).total.Value(),"1（数据不完整）");
+    EXPECT_EQ(result.unmappedRequests, 1U);
+    EXPECT_EQ(result.unmappedCounts.total.count, 1U);
+    nlohmann::json args;
+    AddUbBankArgs(args, Row(1, 4), &result);
+    EXPECT_EQ(args["ub_bank_conflicts"], "1 (Read: N/A, Write: N/A; Data incomplete)");
+    EXPECT_EQ(args.size(), 2U);
+    EXPECT_EQ(args["ub_bank_conflict_locations"],
+        "Unknown PC | Type: Unknown | Conflicts: 1 | Banks (self -> peer): BG 0 [0] -> [0]");
+}
 TEST(UbBankConflict, SamePcUnpairedRequestsCannotContributeToTheTotal)
 {
     Input in; in.Map(1,4); in.Map(2,4,false);
@@ -257,12 +378,34 @@ TEST(UbBankConflict, SamePcUnpairedRequestsCannotContributeToTheTotal)
     in.Map(3,4,false); // It cannot add to the PC, but its missing BANK leaves possible competition unknown.
     EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(),"1（数据不完整）");
 }
+TEST(UbBankConflict, IdPcAndNameAllBelongToThePairedInstruction)
+{
+    Input in; in.Map(1,4,false); in.Access(1);
+    in.paired.push_back(Row(2,4));
+    in.paired.push_back(Row(1,8));
+    auto wrongName=Row(1,4); wrongName.name="RV_VST"; in.paired.push_back(wrongName);
+    EXPECT_TRUE(in.Calculate().byPc.empty());
+    in.paired.back() = Row(1,4);
+    EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(),"0");
+}
 TEST(UbBankConflict, PairedSnapshotsDoNotMultiplyRequestTotals)
 {
     Input in; in.Map(1,4); in.Access(1);
     in.paired.push_back(in.paired.front());
     EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(),"0");
     EXPECT_EQ(in.Calculate().byPc.size(),1U);
+}
+TEST(UbBankConflict, EmptyPairedInputCannotProducePcResults)
+{
+    Input in; in.Map(1,4,false); in.Map(2,8,false); in.Access(1); in.Access(2); in.Block();
+    EXPECT_TRUE(in.Calculate().byPc.empty());
+}
+TEST(UbBankConflict, MissingObservationPreservesConfirmedCountsAtTheSamePc)
+{
+    Input in; in.Map(1,4); in.Map(2,4); in.Access(1);
+    EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(),"0（数据不完整）");
+    in.Map(3, 8); in.Access(3);
+    EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(), "1（数据不完整）");
 }
 TEST(UbBankConflict, LossAndInvalidVersionMarkConfirmedCountsIncomplete)
 {
@@ -271,6 +414,37 @@ TEST(UbBankConflict, LossAndInvalidVersionMarkConfirmedCountsIncomplete)
     in.raw.invalid=false; auto bad=Wire(Common::UbReqLogKind::BANK); bad.version=2;
     in.raw.logs.push_back(bad);
     EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(),"0（数据不完整）");
+}
+TEST(UbBankConflict, MaximumIdsAndSparseBgAreNotIndices)
+{
+    Input in; in.Map(UINT64_MAX,0); in.Map(UINT64_MAX-1,4);
+    in.Access(UINT64_MAX,UINT64_MAX,UINT32_MAX);
+    in.Access(UINT64_MAX-1,UINT64_MAX,UINT32_MAX); in.Block(UINT64_MAX,UINT64_MAX);
+    EXPECT_EQ(in.Calculate().byPc.at(0).total.Value(),"1");
+}
+TEST(UbBankConflict, GrantAndDoneCannotInventAccesses)
+{
+    Input in; in.Map(1,4);
+    in.raw.logs.push_back(Wire(Common::UbReqLogKind::GRANT));
+    in.raw.logs.push_back(Wire(Common::UbReqLogKind::DONE));
+    EXPECT_EQ(in.Calculate().byPc.at(4).total.Value(),"N/A（数据不完整）");
+}
+
+TEST(UbBankMetric, OverflowAndUnobservedRemainUnavailable)
+{
+    UbBankMetric metric;
+    EXPECT_EQ(metric.Value(), "N/A");
+    metric.observed = true;
+    metric.count = UINT64_MAX;
+    metric.Add(UbBankMetric{1, true, false});
+    EXPECT_EQ(metric.Value(), "N/A");
+    UbBankConflictTable table;
+    table.byExecution[{1, 4}].counts.total = metric;
+    nlohmann::json args;
+    AddUbBankArgs(args, Row(1, 4), &table);
+    EXPECT_EQ(args["ub_bank_conflicts"], "N/A (Read: N/A, Write: N/A)");
+    EXPECT_EQ(args["ub_bank_conflict_locations"], "N/A");
+    EXPECT_EQ(args.size(), 2U);
 }
 TEST_F(UbBankPipeline, InvalidBoundedPacketsPropagateLossThroughCompletionAndReset)
 {
@@ -419,6 +593,72 @@ TEST(UbBankProtocol, TruncatedAndOversizedPayloadsAreRejected)
     index = 0;
     EXPECT_EQ(oversized.ProcessMsg(msg, index), ProfStub::PacketParseRet::FAILED);
 }
+TEST(UbBankMetric, SerializationKeepsValuesBeyondJsIntegerPrecision)
+{
+    Serialization::InstrInfo row{};
+    row.ubReadConflict = {7};
+    row.ubWriteConflict = {8};
+    nlohmann::json legacy;
+    row.ToJson(legacy, false, false);
+    EXPECT_EQ(legacy["UB Read Conflict"][0], 7);
+    EXPECT_EQ(legacy["UB Write Conflict"][0], 8);
+    EXPECT_EQ(legacy.count("UB Bank Conflicts"), 0U);
+    const UbBankMetric metric{9007199254740993ULL, true, false};
+    row.ubBank.push_back(UbBankCounts{metric, metric, {0, true, false}});
+    nlohmann::json json;
+    row.ToJson(json, false, false);
+    EXPECT_EQ(json.count("UB Bank Conflicts"), 0U);
+    EXPECT_EQ(json["UB Read Conflict"][0], "9007199254740993");
+    EXPECT_EQ(json["UB Write Conflict"][0], "0");
+    row.ubBank[0].write.count = UINT64_MAX;
+    row.ubBank[0].read.invalid = true;
+    row.ToJson(json, false, false);
+    EXPECT_EQ(json["UB Write Conflict"][0], "18446744073709551615");
+    EXPECT_EQ(json["UB Read Conflict"].size(), 1U);
+    EXPECT_EQ(json["UB Read Conflict"][0], "N/A");
+    row.ubBank[0].write = UbBankMetric{5, true, false, true};
+    row.ToJson(json, false, false);
+    EXPECT_EQ(json["UB Write Conflict"][0], "5（数据不完整）");
+    EXPECT_EQ(json.count("UB Bank Conflicts"), 0U);
+}
+TEST(UbBankMetric, SourceSerializationReusesColumnsForA5)
+{
+    Serialization::CodeLine row{};
+    row.ubReadConflict = {2};
+    row.ubWriteConflict = {1};
+    row.ubBank = {UbBankCounts{{7, true, false}, {2, true, false}, {5, true, false}}};
+    nlohmann::json json;
+    row.ToJson(json);
+    EXPECT_EQ(json["UB Read Conflict"][0], "2");
+    EXPECT_EQ(json["UB Write Conflict"][0], "5");
+    EXPECT_EQ(json.count("UB Bank Conflicts"), 0U);
+    EXPECT_EQ(json.count("UB Bank Conflict Count"), 0U);
+    EXPECT_EQ(json.count("UB Bank Read Conflict Count"), 0U);
+    EXPECT_EQ(json.count("UB Bank Write Conflict Count"), 0U);
+}
+
+TEST_F(UbBankPipeline, ReceiveOnlyPublishesRawInputToExistingPairedCores)
+{
+    RealTimeUbBankParser parser(GetParseContext());
+    parser.Start();
+    for (auto kind:{Common::UbReqLogKind::REQUEST,Common::UbReqLogKind::BANK}) {
+        parser.SetUbBankLog(Wire(kind));
+        auto other=Wire(kind); other.coreId=1; parser.SetUbBankLog(other);
+    }
+    auto center=std::make_shared<DataCenter>();
+    center->DataTableRegister(Timing(std::vector<MergeInfo>{Row(1,4)}));
+    auto unpaired=std::make_shared<DataCenter>();
+    std::map<std::string,std::shared_ptr<DataCenter>> centers{{"core0.veccore0",center},{"core1.veccore0",unpaired}};
+    parser.Stop();
+    parser.Merge(centers, true);
+    ASSERT_NE(center->GetDbPtr<UbBankLogTable>(),nullptr);
+    EXPECT_EQ(center->GetDbPtr<UbBankConflictTable>(),nullptr);
+    EXPECT_EQ(unpaired->GetDbPtr<UbBankLogTable>(),nullptr);
+    InstrDetailConfig config{ChipProductType::ASCEND950PR_9599};
+    UbBankConflictCalculator calculator(*center,config);
+    ASSERT_EQ(calculator.Run(),PluginErrorCode::SUCCESS);
+    EXPECT_EQ(center->GetDbPtr<UbBankConflictTable>()->byPc.at(4).total.Value(),"0");
+}
 TEST_F(UbBankPipeline, SharedNormalFinishLossAndAbortedStopPreserveIntegrity)
 {
     using Kind = Common::UbReqLogKind;
@@ -491,6 +731,119 @@ TEST_F(UbBankPipeline, CoreSelectionAndResetKeepPublishedInputIndependent)
     EXPECT_EQ(excluded->GetDbPtr<UbBankLogTable>(), nullptr);
     EXPECT_EQ(previous->logs.size(), 1U);
 }
+TEST_F(UbBankPipeline, LargeRawInputKeepsTailEventsAndCompleteness)
+{
+    using Kind = Common::UbReqLogKind;
+    constexpr size_t requestRecords = 300001;
+    RealTimeUbBankParser parser(GetParseContext({0}));
+    parser.Start();
+    auto excluded = Wire(Kind::REQUEST);
+    excluded.coreId = 1;
+    for (size_t i = 0; i < requestRecords; ++i) {
+        parser.SetUbBankLog(excluded);
+        parser.SetUbBankLog(Wire(Kind::REQUEST));
+    }
+    parser.SetUbBankLog(Wire(Kind::REQUEST, 2));
+    for (uint64_t id : {1, 2}) {
+        parser.SetUbBankLog(Wire(Kind::BANK, id));
+        auto grant = Wire(Kind::GRANT, id);
+        std::strcpy(grant.description, "RD");
+        parser.SetUbBankLog(grant);
+    }
+    parser.Stop();
+    auto center = std::make_shared<DataCenter>();
+    center->DataTableRegister(Timing({Row(1, 4)}));
+    parser.Merge({{"core0.veccore0", center}}, true);
+    const auto input = center->GetDbPtr<UbBankLogTable>();
+    ASSERT_NE(input, nullptr);
+    EXPECT_FALSE(input->invalid);
+    ASSERT_EQ(input->logs.size(), requestRecords + 5);
+    EXPECT_EQ(input->logs.back().kind, Kind::GRANT);
+    EXPECT_EQ(input->logs.back().reqId, 2U);
+    InstrDetailConfig config{ChipProductType::ASCEND950PR_9599};
+    UbBankConflictCalculator calculator(*center, config);
+    ASSERT_EQ(calculator.Run(), PluginErrorCode::SUCCESS);
+    const auto result = center->GetDbPtr<UbBankConflictTable>();
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->byPc.at(4).read.Value(), "1");
+}
+TEST_F(UbBankPipeline, CombineBothOverloadsRejectUbOnlyCore)
+{
+    auto center=std::make_shared<DataCenter>();
+    center->DataTableRegister(std::make_shared<UbBankConflictTable>());
+    std::map<std::string,std::shared_ptr<DataCenter>> centers{{"core0.veccore0",center}};
+    for (bool chipOverload:{false,true}) {
+        auto result=std::make_shared<DataCenter>();
+        ASSERT_TRUE(chipOverload ? CombineCoreData(centers,ChipProductType::ASCEND950PR_9599,result) :
+                                  CombineCoreData(centers,result));
+        EXPECT_TRUE((result->GetDbPtr<std::map<std::string,SimData>>()->empty()));
+    }
+}
+TEST_F(UbBankPipeline, SharedPcCannotBorrowAnotherCoresTiming)
+{
+    auto core0=std::make_shared<DataCenter>();
+    auto core1=std::make_shared<DataCenter>();
+    core0->DataTableRegister(Timing(std::vector<MergeInfo>{Row(1,4)}));
+    core1->DataTableRegister(Timing(std::vector<MergeInfo>{}));
+    auto phantom=std::make_shared<UbBankConflictTable>();
+    phantom->byPc[4].total=UbBankMetric{7,true,false};
+    phantom->byPc[8].total=UbBankMetric{9,true,false};
+    core1->DataTableRegister(phantom);
+    std::map<std::string,std::shared_ptr<DataCenter>> centers{{"core0.veccore0",core0},{"core1.veccore0",core1}};
+    auto combined=std::make_shared<DataCenter>(); ASSERT_TRUE(CombineCoreData(centers,combined));
+    Pc2CodeMap mapping; std::vector<std::string> names{"core0.veccore0","core1.veccore0"};
+    SimVisualizerConfig config{path,mapping,2,ChipProductType::ASCEND950PR_9599};
+    SimPcToCode pc{config,*combined,names}; pc.CalCulate();
+    const auto rows=pc.GetInstrInfo(); ASSERT_EQ(rows.size(),1U);
+    EXPECT_EQ(rows[0].addr,"0x4");
+    EXPECT_EQ(rows[0].ubBank[1].total.Value(),"N/A");
+}
+
+TEST_F(UbBankPipeline, ExistingTimelineCountsArePreservedAndUbTotalIsAttachedOnce)
+{
+    MergeInfo row{};
+    row.pc = 4;
+    row.name = "RV_VLD";
+    row.pipe = "RVECLD";
+    row.startTick = 100;
+    row.endTick = 102;
+    row.icacheTick = UINT64_MAX;
+    row.ccuTick = UINT64_MAX;
+    row.ubReadConflict = 3;
+    row.ubWriteConflict = 4;
+    std::vector<MergeInfo> rows{row, row, row};
+    auto table = std::make_shared<UbBankConflictTable>();
+    table->byPc[4].total.observed = true;
+    table->byPc[4].total.count = 5;
+    table->byPc[4].read = UbBankMetric{4, true, false};
+    table->byPc[4].write = UbBankMetric{1, true, false};
+    auto center = std::make_shared<DataCenter>();
+    center->DataTableRegister(std::make_shared<InstrDetailTable>(rows));
+    center->DataTableRegister(table);
+    std::map<std::string, std::shared_ptr<DataCenter>> centers{{"core0.veccore0", center}};
+    auto combined = std::make_shared<DataCenter>();
+    ASSERT_TRUE(CombineCoreData(centers, combined));
+    Pc2CodeMap mapping;
+    SimVisualizerConfig config(path, mapping, 1, ChipProductType::ASCEND950PR_9599);
+    std::vector<std::string> cores{"core0.veccore0"};
+    SimPcToCode pc(config, *combined, cores);
+    pc.CalCulate();
+    const auto instructions = pc.GetInstrInfo();
+    ASSERT_EQ(instructions.size(), 1U);
+    EXPECT_EQ(instructions[0].callCount[0], 3);
+    EXPECT_EQ(instructions[0].cycles[0], 6);
+    EXPECT_EQ(instructions[0].ubBank[0].total.count, 5U);
+    EXPECT_EQ(instructions[0].ubReadConflict[0], -1);
+    EXPECT_EQ(instructions[0].ubWriteConflict[0], -1);
+    nlohmann::json json;
+    instructions[0].ToJson(json, false, false);
+    EXPECT_EQ(json.count("UB Bank Conflicts"), 0U);
+    EXPECT_EQ(json["UB Read Conflict"][0], "4");
+    EXPECT_EQ(json["UB Write Conflict"][0], "1");
+    EXPECT_EQ(json.count("UB Bank Conflict Count"), 0U);
+    EXPECT_EQ(json.count("UB Bank Read Conflict Count"), 0U);
+    EXPECT_EQ(json.count("UB Bank Write Conflict Count"), 0U);
+}
 TEST_F(UbBankPipeline, SourceLineCountsEachPcOnceAndPreservesCoreSlots) {
     const auto source = path + "/kernel.cpp";
     std::ofstream(source) << "void kernel() {\n}\n";
@@ -560,6 +913,80 @@ TEST_F(UbBankPipeline, SourceLineCountsEachPcOnceAndPreservesCoreSlots) {
     legacyLine.ToJson(legacy);
     EXPECT_EQ(legacy.count("UB Read Conflict"), 0U);
     EXPECT_EQ(legacy.count("UB Write Conflict"), 0U);
+}
+
+TEST_F(UbBankPipeline, SourceLinesPropagateInvalidAndPreserveObservedZero) {
+    const auto source = path + "/kernel.cpp";
+    std::ofstream(source) << "void a() {}\nvoid b() {}\n";
+    auto metrics = std::make_shared<UbBankConflictTable>();
+    metrics->byPc[4].total = UbBankMetric{0, true, false};
+    metrics->byPc[8].total = UbBankMetric{1, true, true};
+    auto cores = std::make_shared<std::map<std::string, SimData>>();
+    cores->emplace("core0.veccore0", SimData{Timing({Row(1, 4), Row(2, 8)}), nullptr, nullptr, nullptr, metrics});
+    DataCenter center;
+    ASSERT_TRUE(center.DataTableRegister(cores));
+    Pc2CodeMap mapping;
+    mapping.Insert({4, {source + ":1", source + ":2"}});
+    mapping.Insert({8, {source + ":2"}});
+    std::vector<std::string> names{"core0.veccore0"};
+    SimVisualizerConfig config{path, mapping, 1, ChipProductType::ASCEND950PR_9599};
+    SimCodeToPc code{config, center, names};
+    code.CalCulate();
+    const auto files = code.GetCodeFile();
+    ASSERT_EQ(files.size(), 1U);
+    ASSERT_EQ(files[0].lines.size(), 2U);
+    EXPECT_EQ(files[0].lines[0].ubBank.at(0).total.Value(), "0");
+    EXPECT_EQ(files[0].lines[1].ubBank.at(0).total.Value(), "N/A");
+}
+
+TEST(UbBankMetric, LegacySourceAggregateLayoutStaysCompatible)
+{
+    Serialization::CodeLine line{10, {0}, {0}, {1}, {1}, {{"0x0"}, {"0x4"}}};
+    EXPECT_EQ(line.addrRange.at(1).at(0), "0x4");
+    EXPECT_TRUE(line.ubReadConflict.empty());
+    EXPECT_TRUE(line.ubWriteConflict.empty());
+    EXPECT_TRUE(line.ubBank.empty());
+}
+
+
+TEST_F(UbBankPipeline, OfflineTextRestoresFilenameCoreAndEscapedValues)
+{
+    const auto file = path + "/dump/core17.veccore1.ub.dump";
+    std::ofstream(file) <<
+        "[info] [0000000100] [UB_RD_REQ] [VEC_LSU_R] req_id = 1 instr_id = 1 "
+        "instr_name = RV_\\u0022LD master_id = 7 PC = 0x4\n"
+        "[info] [0000000100] [VP_RECV] req_id = 1 addr = 0x80 bank = 4 bg = 4\n"
+        "[info] [0000000101] [GRANT] req_id = 1 grt_type = RMW_RD "
+        "uop_size = 32 uop_cnt = 8 grant_size = 256\n"
+        "[info] [0000000102] [CFLT] req_id = 1 cflt_type = CFLT\n"
+        "[info] [0000000103] [DONE] payload_unavailable = true\n"
+        "[info] [UB_DUMP_END] version = 1 records = 5\n";
+    DataCenter center;
+    SimDataParserConfig config(path + "/dump", {"core17.veccore1", "core17.veccore1."},
+        {}, false, false, ChipProductType::ASCEND950PR_9599);
+    UbBankLogParser parser(center, config);
+    ASSERT_EQ(parser.Run(), PluginErrorCode::SUCCESS);
+    const auto table = center.GetDbPtr<UbBankLogTable>();
+    ASSERT_NE(table, nullptr);
+    ASSERT_FALSE(table->invalid);
+    ASSERT_EQ(table->logs.size(), 5U);
+    EXPECT_EQ(table->logs[0].coreId, 17U);
+    EXPECT_EQ(table->logs[0].subCoreId, 2U);
+    EXPECT_STREQ(table->logs[0].instrName, "RV_\"LD");
+    EXPECT_EQ(table->logs[0].pc, 4U);
+    EXPECT_EQ(table->logs[1].bg, 4U);
+    EXPECT_STREQ(table->logs[2].description, "RMW_RD");
+    EXPECT_STREQ(table->logs[0].description, "VEC_LSU_R");
+    EXPECT_EQ(table->logs[0].masterId, 7U);
+    EXPECT_EQ(table->logs[1].addr, 0x80U);
+    EXPECT_EQ(table->logs[1].bank, 4U);
+    EXPECT_EQ(table->logs[2].uopSize, 32U);
+    EXPECT_EQ(table->logs[2].uopCount, 8U);
+    EXPECT_EQ(table->logs[2].grantSize, 256U);
+    EXPECT_EQ(table->logs[3].kind, Common::UbReqLogKind::CONFLICT);
+    EXPECT_EQ(table->logs[3].reqId, 1U);
+    EXPECT_STREQ(table->logs[3].description, "CFLT");
+    EXPECT_EQ(table->logs[4].kind, Common::UbReqLogKind::DONE);
 }
 
 TEST_F(UbBankPipeline, ReceiverDumpRoundTripsFieldsAndSelectedSubcores)
@@ -632,6 +1059,241 @@ TEST_F(UbBankPipeline, ReceiverDumpRoundTripsFieldsAndSelectedSubcores)
         EXPECT_EQ(info.st_mode & 0777, 0640U);
         EXPECT_FALSE(std::experimental::filesystem::exists(path + "/dump/core1." + Common::GetDvcSubCoreName(sub) + ".ub.dump"));
     }
+}
+
+TEST_F(UbBankPipeline, DumpPreservesMasterTypesAndOriginalInvalidUtf8Bytes)
+{
+    UbBankLogTable input;
+    for (const char *master : {"MTE_R", "VEC_LSU_R", "MTE_W", "VEC_LSU_W", "FUTURE_MASTER"}) {
+        auto log = Wire(Common::UbReqLogKind::REQUEST);
+        std::strcpy(log.description, master);
+        const std::string name(63, 'x');
+        std::copy_n(name.c_str(), name.size() + 1, log.instrName);
+        input.logs.push_back(log);
+    }
+    auto invalid = Wire(Common::UbReqLogKind::REQUEST);
+    std::fill_n(invalid.instrName, 63, 'x'); invalid.instrName[62] = static_cast<char>(0xff);
+    invalid.instrName[63] = '\0';
+    std::fill_n(invalid.description, 63, 'y'); invalid.description[62] = static_cast<char>(0xff);
+    invalid.description[63] = '\0';
+    input.logs.push_back(invalid);
+    input.logs.push_back(Wire(Common::UbReqLogKind::BANK, 2));
+    const auto file = path + "/dump/core0.veccore0.ub.dump";
+    ASSERT_TRUE(WriteUbBankDump(file, input));
+    std::ifstream stream(file);
+    const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    for (const char *prefix : {"[UB_RD_REQ] [MTE_R]", "[UB_RD_REQ] [VEC_LSU_R]",
+        "[UB_WR_REQ] [MTE_W]", "[UB_WR_REQ] [VEC_LSU_W]", "[UB_REQ] [FUTURE_MASTER]"}) {
+        EXPECT_NE(text.find(prefix), std::string::npos);
+    }
+    EXPECT_NE(text.find("[text_encoding=hex-v1] [UB_REQ]"), std::string::npos);
+    EXPECT_EQ(std::count(text.begin(), text.end(), '\n'), input.logs.size() + 1);
+    DataCenter center;
+    SimDataParserConfig config(path + "/dump", {"core0.veccore0", "core0.veccore0."},
+        {}, false, false, ChipProductType::ASCEND950PR_9599);
+    UbBankLogParser parser(center, config);
+    ASSERT_EQ(parser.Run(), PluginErrorCode::SUCCESS);
+    const auto restored = center.GetDbPtr<UbBankLogTable>();
+    ASSERT_NE(restored, nullptr);
+    ASSERT_FALSE(restored->invalid);
+    ASSERT_EQ(restored->logs.size(), input.logs.size());
+    EXPECT_STREQ(restored->logs[5].instrName, invalid.instrName);
+    EXPECT_STREQ(restored->logs[5].description, invalid.description);
+    EXPECT_EQ(restored->logs.back().reqId, 2U);
+}
+
+TEST_F(UbBankPipeline, DumpFilesCloseOnFailureAndPartialInputHasNoCompletionFooter)
+{
+    auto countFds = [] {
+        return std::distance(std::experimental::filesystem::directory_iterator("/proc/self/fd"),
+            std::experimental::filesystem::directory_iterator{});
+    };
+    const auto before = countFds();
+    const auto file = path + "/dump/core0.veccore0.ub.dump";
+    UbBankLogTable input;
+    input.logs.push_back(Wire(Common::UbReqLogKind::DONE, 0));
+    input.invalid = true;
+    for (size_t i = 0; i < 10; ++i) {
+        ASSERT_TRUE(WriteUbBankDump(file, input));
+        EXPECT_EQ(countFds(), before);
+    }
+    {
+        std::ifstream stream(file);
+        const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        EXPECT_EQ(text.find(UB_REQ_DUMP_END), std::string::npos);
+    }
+    std::string warnings;
+    {
+        Utility::LogCaptureGuard capture(&warnings);
+        EXPECT_FALSE(WriteUbBankDump(path + "/missing/file.ub.dump", input));
+        EXPECT_FALSE(WriteUbBankDump(path + "/dump", input));
+        input.logs.front().version = 2;
+        EXPECT_FALSE(WriteUbBankDump(file, input));
+    }
+    EXPECT_EQ(countFds(), before);
+    input.invalid = false;
+    input.logs.front().version = 1;
+    ASSERT_TRUE(WriteUbBankDump(file, input));
+    EXPECT_EQ(countFds(), before);
+    std::ifstream stream(file);
+    const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    EXPECT_NE(text.find("[info] [UB_DUMP_END] version = 1 records = 1\n"), std::string::npos);
+    EXPECT_EQ(std::count(text.begin(), text.end(), '\n'), 2);
+}
+
+TEST_F(UbBankPipeline, IncompleteDumpWarnsOnceAfterTheCoreIsCalculated)
+{
+    const std::string core = "core0.veccore0";
+    std::ofstream(path + "/dump/" + core + ".ub.dump") <<
+        "[info] [100] [UB_RD_REQ] [VEC_LSU_R] req_id = 1 instr_id = 1 instr_name = RV_VLD master_id = 0 PC = 0x4\n"
+        "[info] [100] [VP_RECV] req_id = 1 addr = 0x0 bank = 0 bg = 0\n"
+        "[info] [100] [UB_RD_REQ] [VEC_LSU_R] req_id = 2 instr_id = 2 instr_name = RV_VLD master_id = 0 PC = 0x8\n"
+        "invalid callback line\n";
+    DataCenter center;
+    center.DataTableRegister(Timing({Row(1, 4)}));
+    SimDataParserConfig parserConfig(path + "/dump", {core, core + "."},
+        {}, false, false, ChipProductType::ASCEND950PR_9599);
+    UbBankLogParser parser(center, parserConfig);
+    InstrDetailConfig calculatorConfig{ChipProductType::ASCEND950PR_9599};
+    UbBankConflictCalculator calculator(center, calculatorConfig);
+    std::string logs;
+    {
+        Utility::LogCaptureGuard capture(&logs);
+        EXPECT_EQ(parser.Run(), PluginErrorCode::SUCCESS);
+        EXPECT_EQ(logs.find("[WARN]"), std::string::npos);
+        EXPECT_EQ(calculator.Run(), PluginErrorCode::SUCCESS);
+    }
+    const auto warning = logs.find("UB Bank data incomplete:");
+    EXPECT_NE(warning, std::string::npos);
+    EXPECT_EQ(logs.find("UB Bank data incomplete:", warning + 1), std::string::npos);
+    EXPECT_NE(logs.find("core=core0.veccore0 input_complete=0"), std::string::npos);
+    EXPECT_EQ(center.GetDbPtr<UbBankConflictTable>()->byPc.at(4).total.Value(), "0（数据不完整）");
+}
+
+TEST_F(UbBankPipeline, LargeOfflineDumpKeepsTailEventsAndCompleteness)
+{
+    const std::string file = path + "/dump/core0.veccore0.ub.dump";
+    const std::string bank = "[info] [100] [VP_RECV] req_id = 1 addr = 0x0 bank = 0 bg = 0\n";
+    constexpr size_t previousSizeLimit = 64U * 1024U * 1024U;
+    const size_t bankRecords = previousSizeLimit / bank.size() + 1;
+    std::ofstream output(file);
+    output << "[info] [100] [UB_RD_REQ] [VEC_LSU_R] req_id = 1 instr_id = 1 "
+              "instr_name = RV_VLD master_id = 0 PC = 0x4\n";
+    for (size_t i = 0; i < bankRecords; ++i) {
+        output << bank;
+    }
+    output << "[info] [100] [UB_RD_REQ] [VEC_LSU_R] req_id = 2 instr_id = 2 "
+              "instr_name = RV_VLD master_id = 0 PC = 0x8\n"
+              "[info] [100] [VP_RECV] req_id = 2 addr = 0x0 bank = 1 bg = 0\n"
+              "[info] [101] [GRANT] req_id = 1 grt_type = RD uop_size = 32 uop_cnt = 1 grant_size = 32\n"
+              "[info] [101] [GRANT] req_id = 2 grt_type = RD uop_size = 32 uop_cnt = 1 grant_size = 32\n"
+           << "[info] [UB_DUMP_END] version = 1 records = " << bankRecords + 5 << '\n';
+    ASSERT_TRUE(output.good());
+    ASSERT_GT(output.tellp(), static_cast<std::streamoff>(previousSizeLimit));
+    output.close();
+    DataCenter center;
+    center.DataTableRegister(Timing({Row(1, 4)}));
+    SimDataParserConfig parserConfig(path + "/dump", {"core0.veccore0", "core0.veccore0."},
+        {}, false, false, ChipProductType::ASCEND950PR_9599);
+    UbBankLogParser parser(center, parserConfig);
+    ASSERT_EQ(parser.Run(), PluginErrorCode::SUCCESS);
+    const auto input = center.GetDbPtr<UbBankLogTable>();
+    ASSERT_NE(input, nullptr);
+    EXPECT_FALSE(input->invalid);
+    ASSERT_EQ(input->logs.size(), bankRecords + 5);
+    EXPECT_EQ(input->logs.back().reqId, 2U);
+    InstrDetailConfig config{ChipProductType::ASCEND950PR_9599};
+    UbBankConflictCalculator calculator(center, config);
+    ASSERT_EQ(calculator.Run(), PluginErrorCode::SUCCESS);
+    const auto result = center.GetDbPtr<UbBankConflictTable>();
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->byPc.at(4).read.Value(), "1");
+}
+
+TEST_F(UbBankPipeline, OfflineFileEntryUsesTheSameCalculatorAndPairedAdmission)
+{
+    const std::string core = "core0.veccore0";
+    const std::string event = " (PC: 0x4) RVECLD : (Binary: 0x00180008) (ID: 1) RV_VLD\n";
+    std::ofstream(path + "/dump/" + core + ".instr_popped_log.dump") << "[info] [90]" << event;
+    std::ofstream(path + "/dump/" + core + ".instr_log.dump") << "[info] [110]" << event;
+    std::ofstream(path + "/dump/" + core + ".ub.dump") <<
+        "[info] [100] [UB_RD_REQ] [VEC_LSU_R] req_id = 1 instr_id = 1 instr_name = RV_VLD master_id = 0 PC = 0x4\n"
+        "[info] [100] [UB_RD_REQ] [VEC_LSU_R] req_id = 2 instr_id = 2 instr_name = RV_VLD master_id = 0 PC = 0x8\n"
+        "[info] [100] [VP_RECV] req_id = 1 addr = 0x0 bank = 1 bg = 4\n"
+        "[info] [100] [VP_RECV] req_id = 2 addr = 0x0 bank = 2 bg = 4\n"
+        "[info] [101] [GRANT] req_id = 1 grt_type = RD uop_size = 32 uop_cnt = 1 grant_size = 32\n"
+        "[info] [101] [GRANT] req_id = 2 grt_type = WR uop_size = 32 uop_cnt = 1 grant_size = 32\n"
+        "[info] [UB_DUMP_END] version = 1 records = 6\n";
+    SimParseContext context{};
+    context.dumpPath = path + "/dump";
+    context.outputPath = path;
+    context.chipType = ChipProductType::ASCEND950PR_9599;
+    context.coresNamePair.emplace(core, core + ".");
+    auto combined = std::make_shared<DataCenter>();
+    std::shared_ptr<Pc2CodeMap> mapping;
+    ASSERT_TRUE(ParseDumpFile(context, combined, mapping, 2));
+    const auto cores = combined->GetDbPtr<std::map<std::string, SimData>>();
+    ASSERT_NE(cores, nullptr);
+    ASSERT_EQ(cores->size(), 1U);
+    const auto result = cores->at(core).ubBank;
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->byPc.at(4).read.Value(), "0");
+    EXPECT_EQ(result->byPc.at(4).write.Value(), "1");
+    EXPECT_EQ(result->byPc.count(8), 0U); // Unpaired competitors cannot create instruction rows.
+
+    RealTimeUbBankParser realtime(GetParseContext());
+    realtime.Start();
+    realtime.SetUbBankLog(Wire(Common::UbReqLogKind::REQUEST, 1));
+    realtime.SetUbBankLog(Wire(Common::UbReqLogKind::REQUEST, 2));
+    for (uint64_t id : {1, 2}) {
+        auto bank = Wire(Common::UbReqLogKind::BANK, id);
+        bank.bg = 4;
+        bank.bank = id;
+        realtime.SetUbBankLog(bank);
+    }
+    for (uint64_t id : {1, 2}) {
+        auto grant = Wire(Common::UbReqLogKind::GRANT, id);
+        std::strcpy(grant.description, id == 1 ? "RD" : "WR");
+        realtime.SetUbBankLog(grant);
+    }
+    realtime.Stop();
+    auto realtimeCenter = std::make_shared<DataCenter>();
+    realtimeCenter->DataTableRegister(Timing({Row(1, 4)}));
+    realtime.Merge({{core, realtimeCenter}}, true);
+    CalCulateDetail(*realtimeCenter, context.chipType, context.metricsConfig, 1);
+    const auto realtimeResult = realtimeCenter->GetDbPtr<UbBankConflictTable>();
+    ASSERT_NE(realtimeResult, nullptr);
+    EXPECT_EQ(realtimeResult->byPc.at(4).total.Value(), result->byPc.at(4).total.Value());
+    EXPECT_EQ(realtimeResult->byPc.at(4).read.Value(), result->byPc.at(4).read.Value());
+    EXPECT_EQ(realtimeResult->byPc.at(4).write.Value(), result->byPc.at(4).write.Value());
+    nlohmann::json onlineArgs, offlineArgs;
+    AddUbBankArgs(onlineArgs, Row(1, 4), realtimeResult.get());
+    AddUbBankArgs(offlineArgs, Row(1, 4), result.get());
+    EXPECT_EQ(onlineArgs, offlineArgs);
+    EXPECT_EQ(offlineArgs["ub_bank_conflict_locations"],
+        "PC 0x8 | Type: Write | Conflicts: 1 | Banks (self -> peer): BG 4 [1] -> [2]");
+    EXPECT_EQ(offlineArgs["ub_bank_conflicts"], "1 (Read: 0, Write: 1)");
+    EXPECT_EQ(offlineArgs.size(), 2U);
+
+    // A missing completion footer stays unavailable through the real file entry.
+    const auto ubFile = path + "/dump/" + core + ".ub.dump";
+    std::ifstream input(ubFile);
+    const std::string text((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    input.close();
+    std::ofstream(ubFile) << text.substr(0, text.find("[info] [UB_DUMP_END]"));
+    combined = std::make_shared<DataCenter>();
+    ASSERT_TRUE(ParseDumpFile(context, combined, mapping, 2));
+    const auto invalid = combined->GetDbPtr<std::map<std::string, SimData>>();
+    ASSERT_NE(invalid, nullptr);
+    ASSERT_NE(invalid->at(core).ubBank, nullptr);
+    EXPECT_EQ(invalid->at(core).ubBank->byPc.at(4).total.Value(), "1（数据不完整）");
+
+    std::ofstream(path + "/dump/" + core + ".instr_popped_log.dump");
+    combined = std::make_shared<DataCenter>();
+    ASSERT_TRUE(ParseDumpFile(context, combined, mapping, 2));
+    const auto unpaired = combined->GetDbPtr<std::map<std::string, SimData>>();
+    ASSERT_NE(unpaired, nullptr);
+    EXPECT_TRUE(unpaired->empty());
 }
 
 TEST_F(UbBankPipeline, NoUbDataKeepsOldA5SchemaAndZeroDataKeepsMissingCoreSlots)
