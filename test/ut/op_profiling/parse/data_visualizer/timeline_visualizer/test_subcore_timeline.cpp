@@ -332,7 +332,7 @@ TEST(SubcoreTimelineVisualizer, test_CollectEvents_collect_json_success_of_910B_
     std::map<std::string, std::vector<XEvent>> setFlagRecord;
     std::map<std::string, std::vector<XEvent>> waitFlagRecord;
 
-    core.CollectEvents(instrsGroup, coreJsonList, setFlagRecord, waitFlagRecord);
+    core.CollectEvents(instrsGroup, coreJsonList, setFlagRecord, waitFlagRecord, nullptr);
     ASSERT_EQ(coreJsonList.size(), 9);
     ASSERT_EQ(setFlagRecord.at(m3.detail).size(), 1);
     ASSERT_EQ(waitFlagRecord.at(m2.detail).size(), 1);

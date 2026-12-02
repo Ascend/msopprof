@@ -24,6 +24,7 @@
 #include <regex>
 
 #include "sim_common_statistic.h"
+#include "sim_defs.h"
 #include "common/visualize.h"
 
 namespace Serialization {
@@ -66,6 +67,9 @@ struct CodeLine {
     std::vector<int> processBytes;
     std::vector<std::vector<std::string>> addrRange;
     std::vector<float> vecUtilization;
+    std::vector<int> ubReadConflict;
+    std::vector<int> ubWriteConflict;
+    std::vector<Profiling::UbBankCounts> ubBank;
     void ToJson(nlohmann::json &lineDetails);
 };
 
@@ -90,6 +94,7 @@ struct InstrInfo {
     std::vector<int> iCacheCyc;
     std::vector<int> ccuCyc;
     std::vector<int> scalarCyc;
+    std::vector<Profiling::UbBankCounts> ubBank;
     void ToJson(nlohmann::json &instrDetails, bool hasStallCyc, bool hasScalarCyc) const;
 };
 
@@ -109,6 +114,8 @@ struct FileDtype {
     int gprCount = static_cast<int>(Utility::VisualizeBinDType::INT);
     int processBytes = static_cast<int>(Utility::VisualizeBinDType::INT);
     int vecUtilization = static_cast<int>(Utility::VisualizeBinDType::PERCENTAGE);
+    int ubReadConflict = static_cast<int>(Utility::VisualizeBinDType::INT);
+    int ubWriteConflict = static_cast<int>(Utility::VisualizeBinDType::INT);
 };
 
 struct InstructionsDtype {

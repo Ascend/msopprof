@@ -54,6 +54,7 @@ private:
     DataCenter& dataCenter_;
     Pc2CodeMap& pc2code_;
     std::vector<std::string> cores_;
+    bool hasUbBankData_ = false;
     std::mutex codeLineMappingMutex_;
     // codeInfoMap_的key是cpp文件,value的key是行号，value的value是该行代码在核上运行情况
     std::map<std::string, std::map<std::string, Serialization::CodeLine>> codeInfoMap_;

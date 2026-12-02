@@ -256,8 +256,8 @@ TEST_F(SimdVfPipeline, PcValuesRespectProductsAndPreserveTimingStatistics) {
         EXPECT_EQ(row.callCount[0], 2);
         EXPECT_EQ(row.cycles[0], 4);
         EXPECT_EQ(row.gprCount[0], 7);
-        EXPECT_EQ(row.ubReadConflict[0], 3);
-        EXPECT_EQ(row.ubWriteConflict[0], 4);
+        EXPECT_EQ(row.ubReadConflict[0], chip == context.chipType ? -1 : 3);
+        EXPECT_EQ(row.ubWriteConflict[0], chip == context.chipType ? -1 : 4);
     }
 }
 

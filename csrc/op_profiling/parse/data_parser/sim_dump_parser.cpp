@@ -18,6 +18,7 @@
 #include "parse/data_parser/instr_parser/instr_log_parser.h"
 #include "parse/data_parser/ub_bank_log_parser.h"
 #include "sim_dump_parser.h"
+#include "parse/data_calculator/instr_detail_calculator/ub_bank_conflict_calculator.h"
 #include "pc_process.h"
 #include "parse/data_parser/instr_parser/instr_parser.h"
 #include "parse/data_parser/ccu_parser/ccu_log_parser.h"
@@ -174,9 +175,13 @@ void CalCulateDetail(Parse::DataCenter &dataCenter, const ChipProductType &chipP
         pluginManager.AddPlugin<Parse::ProcessBytesCalculator>(dataCenter, instrDetailContext);
         pluginManager.AddPlugin<Parse::VectorUtilizationCalculator>(dataCenter, instrDetailContext);
         pluginManager.AddPlugin<Parse::UbConflictCalculator>(dataCenter, instrDetailContext);
-    } else if (chipTypeSeries == ChipProductType::ASCEND950_SERIES &&
-        dataCenter.GetDbPtr<Parse::InstrLogParser>() != nullptr) {
-        pluginManager.AddPlugin<Parse::SimdVfUtilizationCalculator>(dataCenter, instrDetailContext);
+    } else if (chipTypeSeries == ChipProductType::ASCEND950_SERIES) {
+        if (dataCenter.GetDbPtr<Parse::InstrLogParser>() != nullptr) {
+            pluginManager.AddPlugin<Parse::SimdVfUtilizationCalculator>(dataCenter, instrDetailContext);
+        }
+        if (dataCenter.GetDbPtr<UbBankLogTable>() != nullptr) {
+            pluginManager.AddPlugin<Parse::UbBankConflictCalculator>(dataCenter, instrDetailContext);
+        }
     }
     if (config.overHead) {
         pluginManager.AddPlugin<Parse::ScalarCalculator>(dataCenter, instrDetailContext);
@@ -312,7 +317,8 @@ bool CombineCoreData(const std::map<std::string, std::shared_ptr<Profiling::Pars
         }
         auto cachePtr = tempDataCenter->GetDbPtr<Parse::CacheDetailTable>();
         auto userMarkPtr = tempDataCenter->GetDbPtr<UserMarkStruct>();
-        SimData data = {instrPtr, cachePtr, userMarkPtr, tempDataCenter->GetDbPtr<SimdVfResultTable>()};
+        SimData data = {instrPtr, cachePtr, userMarkPtr, tempDataCenter->GetDbPtr<SimdVfResultTable>(),
+            tempDataCenter->GetDbPtr<UbBankConflictTable>()};
         allDataMap[logiCoreName] = data;
     }
     auto simDataMapPtr = Utility::MakeShared<std::map<std::string, SimData>>(allDataMap);
@@ -340,7 +346,8 @@ bool CombineCoreData(const std::map<std::string, std::shared_ptr<Profiling::Pars
         }
         auto cachePtr = tempDataCenter->GetDbPtr<CacheDetailTable>();
         auto userMarkPtr = tempDataCenter->GetDbPtr<UserMarkStruct>();
-        SimData data = {instrPtr, cachePtr, userMarkPtr, tempDataCenter->GetDbPtr<SimdVfResultTable>()};
+        SimData data = {instrPtr, cachePtr, userMarkPtr, tempDataCenter->GetDbPtr<SimdVfResultTable>(),
+            tempDataCenter->GetDbPtr<UbBankConflictTable>()};
         allDataMap[coreName] = data;
     }
     auto simDataMapPtr = Utility::MakeShared<std::map<std::string, SimData>>(allDataMap);

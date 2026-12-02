@@ -27,12 +27,114 @@
 #include "sim_visualizer_config.h"
 #include "profiling/simulator/data_parse/sim_defs.h"
 #include "timeline_visualizer/timeline_defs.h"
+#include "ustring.h"
 
 
 using namespace Utility;
 
 namespace Profiling {
 namespace Parse {
+
+namespace {
+std::string FormatBankList(const std::set<uint32_t> &banks)
+{
+    std::vector<std::string> values;
+    for (const auto bank : banks) {
+        values.push_back(std::to_string(bank));
+    }
+    return "[" + Utility::Join(values.begin(), values.end(), ", ") + "]";
+}
+
+std::string FormatUbBankSummary(UbBankCounts counts)
+{
+    const bool incomplete = counts.total.incomplete || counts.read.incomplete || counts.write.incomplete;
+    // This is a display copy; keep the collected metrics unchanged and show the status once.
+    counts.total.incomplete = false;
+    counts.read.incomplete = false;
+    counts.write.incomplete = false;
+    return counts.total.Value() + " (Read: " + counts.read.Value() + ", Write: " + counts.write.Value() +
+        (incomplete ? "; Data incomplete)" : ")");
+}
+
+std::string FormatUbBankDirection(UbBankDirection direction)
+{
+    if (direction == UbBankDirection::READ) {
+        return "Read";
+    }
+    if (direction == UbBankDirection::WRITE) {
+        return "Write";
+    }
+    return "Unknown";
+}
+
+struct UbPeerGroup {
+    uint64_t count = 0;
+    std::set<std::string> types;
+    std::map<uint32_t, std::set<std::string>> byBg;
+};
+
+std::string FormatUbBankLocations(const UbBankExecutionConflict &conflict)
+{
+    using PeerKey = std::pair<bool, uint64_t>;
+    std::map<PeerKey, UbPeerGroup> peers;
+    for (const auto &entry : conflict.peerLocations) {
+        auto &peer = peers[{entry.first.pcKnown, entry.first.pc}];
+        peer.count += entry.second;
+        peer.types.insert(FormatUbBankDirection(entry.first.direction));
+        peer.byBg[entry.first.bg].insert(
+            FormatBankList(entry.first.banks) + " -> " + FormatBankList(entry.first.peerBanks));
+    }
+    using PeerEntry = std::map<PeerKey, UbPeerGroup>::value_type;
+    std::vector<const PeerEntry *> sorted;
+    for (const auto &peer : peers) {
+        sorted.push_back(&peer);
+    }
+    std::sort(sorted.begin(), sorted.end(), [](const PeerEntry *left, const PeerEntry *right) {
+        return left->second.count != right->second.count ? left->second.count > right->second.count :
+            left->first < right->first;
+    });
+    std::vector<std::string> lines;
+    for (const auto *peer : sorted) {
+        std::vector<std::string> locations;
+        for (const auto &bg : peer->second.byBg) {
+            locations.push_back("BG " + std::to_string(bg.first) + " " +
+                Utility::Join(bg.second.begin(), bg.second.end(), ", "));
+        }
+        lines.push_back((peer->first.first ? "PC " + GetPc2String(peer->first.second) : "Unknown PC") +
+            " | Type: " + Utility::Join(peer->second.types.begin(), peer->second.types.end(), "/") +
+            " | Conflicts: " + std::to_string(peer->second.count) + " | Banks (self -> peer): " +
+            Utility::Join(locations.begin(), locations.end(), "; "));
+    }
+    return lines.empty() ? "[]" : Utility::Join(lines.begin(), lines.end(), "\n");
+}
+
+}
+
+bool HasUbBankData(const std::map<std::string, SimData> &data)
+{
+    return std::any_of(data.begin(), data.end(), [](const std::pair<const std::string, SimData> &core) {
+        return core.second.ubBank != nullptr && !core.second.ubBank->byPc.empty();
+    });
+}
+
+void AddUbBankArgs(nlohmann::json &args, const MergeInfo &instr, const UbBankConflictTable *table)
+{
+    if (table == nullptr) {
+        return;
+    }
+    const auto found = table->byExecution.find({instr.id, instr.pc});
+    if (found == table->byExecution.end()) {
+        return;
+    }
+    const auto &conflict = found->second;
+    args["ub_bank_conflicts"] = FormatUbBankSummary(conflict.counts);
+    if (!conflict.counts.total.observed || conflict.counts.total.invalid) {
+        args["ub_bank_conflict_locations"] = "N/A";
+        return;
+    }
+    args["ub_bank_conflict_locations"] = FormatUbBankLocations(conflict);
+
+}
 
 int CalCycles(const std::vector<MergeInfo> &instrList)
 {
@@ -110,7 +212,7 @@ const std::map<std::string, uint32_t>& getLaneOrderMap()
         {"MTE2", 6}, {"VECTOR", 7}, {"MTE3", 8}, {"CACHEMISS", 9}, {"SCALARLDST", 10}, {"ALL", 11}, {Profiling::USER_MARK, 12},
         {"EVENT", 13}, {"SET_FLAG", 14}, {"WAIT_FLAG", 15}, {"set_event", 16}, {"wait_event", 17}, {"RVECEX", 18}, {"RVECLP", 19},
         {"RVECST", 20}, {"RVECLD", 21}, {"PUSHQ", 22}, {"RVECSU", 23}};
- 
+
     return laneOrderMap;
 }
 

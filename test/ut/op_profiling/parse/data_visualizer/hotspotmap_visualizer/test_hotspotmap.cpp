@@ -345,9 +345,9 @@ TEST(DataVisualize, SimPcToCode_select_lowest_core_detail) {
     instr.pipe = "MTE2";
 
     instr.detail = R"({"src_addr":200})";
-    simPcToCode.UpdatePCStat(instr, "core1.veccore0", cycleInfo, 1);
+    simPcToCode.UpdatePCStat(instr, "core1.veccore0", cycleInfo, 1, {});
     instr.detail = R"({"src_addr":100})";
-    simPcToCode.UpdatePCStat(instr, "core0.veccore0", cycleInfo, 1);
+    simPcToCode.UpdatePCStat(instr, "core0.veccore0", cycleInfo, 1, {});
 
     auto instrInfo = simPcToCode.GetInstrInfo();
     ASSERT_EQ(instrInfo.size(), 1U);

@@ -71,7 +71,7 @@ public:
 private:
     bool ParseByCore(const std::string &coreName, SimData &data);
     void CollectInstrEvents(const std::string &coreName, std::vector<MergeInfo> &instrs,
-        std::vector<nlohmann::json> &coreJson);
+        std::vector<nlohmann::json> &coreJson, const UbBankConflictTable *ubBank);
     void CollectFlowEvents(std::map<std::string, std::vector<SetWaitFlag>> &setFlagRecord,
         std::map<std::string, std::vector<SetWaitFlag>> &waitFlagRecord, std::vector<nlohmann::json> &coreJson);
     void AddFlag(const SetWaitFlag &flag, const std::string &id, std::vector<nlohmann::json> &coreJson);
@@ -79,7 +79,7 @@ private:
                        std::vector<nlohmann::json> &coreJson) const;
     void CollectUserMarkEvents(const std::string &coreName, const SimData &data, std::vector<nlohmann::json> &coreJson);
     void GenerateEvent(const MergeInfo &instr, const EventArgs &evtArgs,
-        const std::string &coreName, const std::string &groupId, std::vector<nlohmann::json> &json) const;
+        const std::string &coreName, const std::string &groupId, std::vector<nlohmann::json> &json, const UbBankConflictTable *ubBank) const;
     void WriteFile(const std::string &filePath);
     void CollectLaneOrderEvents(const std::string &coreName, std::vector<MergeInfo> &instrs,
         std::vector<nlohmann::json> &coreJson);

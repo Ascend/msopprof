@@ -108,7 +108,7 @@ bool SubcoreTimelineVisualizer::ParseByCore(const std::string &coreName, SimData
             }
             return instr1.pc < instr2.pc;
         });
-    CollectInstrEvents4SepTrace(instrs, singleSplitCoreJsonList, pipeSet);
+    CollectInstrEvents4SepTrace(instrs, singleSplitCoreJsonList, pipeSet, data.ubBank.get());
 
     // get cache events in this place
     std::shared_ptr<CacheDetailTable> cacheDetailTable = data.caches;
@@ -136,7 +136,7 @@ bool SubcoreTimelineVisualizer::ParseByCore(const std::string &coreName, SimData
 }
 
 void SubcoreTimelineVisualizer::CollectInstrEvents4SepTrace(std::vector<MergeInfo> &instrs,
-    std::vector<nlohmann::json> &coreJsonList, std::set<std::string> &pipeSet)
+    std::vector<nlohmann::json> &coreJsonList, std::set<std::string> &pipeSet, const UbBankConflictTable *ubBank)
 {
     std::map<int, std::vector<MergeInfo>> instrsByPipe;
     std::map<int, std::vector<uint64_t>> preInstrOfPipes;
@@ -186,13 +186,13 @@ void SubcoreTimelineVisualizer::CollectInstrEvents4SepTrace(std::vector<MergeInf
         }
         preInstrOfPipes[tmpPid] = {instr.startTick, instr.endTick};
     }
-    CollectEvents(instrsByPipe, coreJsonList, setFlagRecord, waitFlagRecord);
-    CollectSIMTEvents(simtInstrByWarp, coreJsonList);
+    CollectEvents(instrsByPipe, coreJsonList, setFlagRecord, waitFlagRecord, ubBank);
+    CollectSIMTEvents(simtInstrByWarp, coreJsonList, ubBank);
     CollectFlagAndFlowEventsForSep(coreJsonList, setFlagRecord, waitFlagRecord);
 }
 
 void SubcoreTimelineVisualizer::CollectSIMTEvents(std::map<int, std::vector<MergeInfo>> &instrsGroup,
-    std::vector<nlohmann::json> &coreJsonList)
+    std::vector<nlohmann::json> &coreJsonList, const UbBankConflictTable *ubBank)
 {
     for (const auto &instrPair : instrsGroup) {
         const std::vector<MergeInfo> &pipeInstrs = instrPair.second;
@@ -220,6 +220,7 @@ void SubcoreTimelineVisualizer::CollectSIMTEvents(std::map<int, std::vector<Merg
             xEvent.args["detail"] = evtArgs.detail;
             nlohmann::json jsonData;
             xEvent.ToJson(jsonData);
+            AddUbBankArgs(jsonData["args"], tmpInstr, ubBank);
             coreJsonList.emplace_back(jsonData);
         }
     }
@@ -251,7 +252,7 @@ bool SubcoreTimelineVisualizer::AddScalarHeadEvents(const MergeInfo &instr, cons
 
 void SubcoreTimelineVisualizer::CollectEvents(const std::map<int, std::vector<MergeInfo>> &instrsGroup,
     std::vector<nlohmann::json> &coreJsonList, std::map<std::string, std::vector<XEvent>> &setFlagRecord,
-    std::map<std::string, std::vector<XEvent>> &waitFlagRecord)
+    std::map<std::string, std::vector<XEvent>> &waitFlagRecord, const UbBankConflictTable *ubBank)
 {
     for (const auto &instrPair : instrsGroup) {
         const std::vector<MergeInfo> &pipeInstrs = instrPair.second;
@@ -298,6 +299,7 @@ void SubcoreTimelineVisualizer::CollectEvents(const std::map<int, std::vector<Me
             }
             nlohmann::json jsonData;
             xEvent.ToJson(jsonData);
+            AddUbBankArgs(jsonData["args"], tmpInstr, ubBank);
             std::string groupId = tmpInstr.pipe + std::to_string(i);
             if (AddScalarHeadEvents(tmpInstr, groupId, xEvent, coreJsonList)) {
                 jsonData["group_id"] = groupId;

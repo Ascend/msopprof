@@ -19,9 +19,11 @@
 #define MSOPT_UTILITY_H
 #include <string>
 #include <map>
+#include "json.hpp"
 #include "profiling/simulator/data_parse/sim_defs.h"
 namespace Profiling {
 namespace Parse {
+struct SimData;
 
 const std::map<std::string, std::string> instrToColorMap = {
     // thread_state_uninterruptible（浮点极值/除法类）
@@ -82,6 +84,10 @@ float CalculateRunningTime(std::vector<MergeInfo> &instrList, const ChipProductT
 std::string GetCNameByInstrName(const std::string &instrName);
 
 std::string GetCNameByPipe(const std::string &pipe);
+
+bool HasUbBankData(const std::map<std::string, SimData> &data);
+
+void AddUbBankArgs(nlohmann::json &args, const MergeInfo &instr, const UbBankConflictTable *table);
 }
 }
 #endif // MSOPT_UTILITY_H

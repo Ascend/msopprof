@@ -27,6 +27,7 @@
 #include <vector>
 #include <set>
 #include <sstream>
+#include <tuple>
 #include "common/defs.h"
 #include "thread_safe_unordered_map.h"
 #include "common/prof_args.h"
@@ -157,6 +158,29 @@ struct SimdVfResultTable {
     std::map<uint64_t, SimdVfUtilization> byPc;
 };
 
+struct UbBankMetric {
+    uint64_t count = 0;
+    bool observed = false;
+    bool invalid = false;
+    bool incomplete = false;
+    UbBankMetric() = default;
+    UbBankMetric(uint64_t value, bool seen, bool bad, bool partial = false)
+        : count(value), observed(seen), invalid(bad), incomplete(partial) {}
+    void Add(const UbBankMetric &other)
+    {
+        observed = observed || other.observed;
+        incomplete = incomplete || other.incomplete;
+        invalid = invalid || other.invalid || std::numeric_limits<uint64_t>::max() - count < other.count;
+        if (!invalid) {
+            count += other.count;
+        }
+    }
+    std::string Value() const
+    {
+        const std::string value = !observed || invalid ? "N/A" : std::to_string(count);
+        return incomplete ? value + "（数据不完整）" : value;
+    }
+};
 constexpr char UB_REQ_DUMP_SUFFIX[] = ".ub.dump";
 constexpr char UB_REQ_DUMP_END[] = "[info] [UB_DUMP_END] version = 1 records = ";
 
@@ -165,6 +189,49 @@ struct UbBankLogTable {
     std::vector<Common::DvcUbReqLog> logs;
     bool invalid = false;
     std::string coreName; // Offline file owner when physical/logical metadata is unavailable.
+};
+struct UbBankCounts {
+    UbBankMetric total;
+    // A5 read/write counts classify the competing peer requests by their GRANT direction.
+    UbBankMetric read;
+    UbBankMetric write;
+
+    void Add(const UbBankCounts &other)
+    {
+        total.Add(other.total);
+        read.Add(other.read);
+        write.Add(other.write);
+    }
+};
+
+enum class UbBankDirection { UNSEEN, READ, WRITE, UNKNOWN };
+
+// BANK values are observed locations, not a guessed bank-to-BG mapping.
+struct UbBankPeerLocation {
+    bool pcKnown;
+    uint64_t pc;
+    uint32_t bg;
+    std::set<uint32_t> banks;
+    std::set<uint32_t> peerBanks;
+    UbBankDirection direction;
+
+    bool operator<(const UbBankPeerLocation &other) const
+    {
+        return std::tie(pcKnown, pc, bg, banks, peerBanks, direction) <
+            std::tie(other.pcKnown, other.pc, other.bg, other.banks, other.peerBanks, other.direction);
+    }
+};
+
+struct UbBankExecutionConflict {
+    UbBankCounts counts;
+    std::map<UbBankPeerLocation, uint64_t> peerLocations;
+};
+
+struct UbBankConflictTable {
+    UbBankCounts unmappedCounts;
+    uint64_t unmappedRequests = 0;
+    std::map<uint64_t, UbBankCounts> byPc;
+    std::map<std::pair<uint64_t, uint64_t>, UbBankExecutionConflict> byExecution;
 };
 
 struct PoppedInstrParseInfo : InstrParseInfo {

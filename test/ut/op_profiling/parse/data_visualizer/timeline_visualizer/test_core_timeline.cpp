@@ -137,7 +137,7 @@ TEST(CoreTimeLineVisualizer, test_CollectInstrEvents_should_record_intra_block_i
 
     std::vector<MergeInfo> mergeVec {setIntra, waitIntra, normalInstr};
     std::vector<nlohmann::json> coreJson;
-    core.CollectInstrEvents("core0.cubecore0", mergeVec, coreJson);
+    core.CollectInstrEvents("core0.cubecore0", mergeVec, coreJson, nullptr);
 
     ASSERT_EQ(core.recordIntraSetFlag_.size(), 1);
     ASSERT_EQ(core.recordIntraWaitFlag_.size(), 1);
@@ -182,7 +182,7 @@ TEST(CoreTimeLineVisualizer, test_CollectInstrEvents_should_generate_flow_for_ca
 
     std::vector<MergeInfo> mergeVec {setFlag, waitFlag};
     std::vector<nlohmann::json> coreJson;
-    core.CollectInstrEvents("core0.veccore0", mergeVec, coreJson);
+    core.CollectInstrEvents("core0.veccore0", mergeVec, coreJson, nullptr);
 
     size_t flowCount = 0;
     for (const auto &event : coreJson) {
@@ -230,8 +230,8 @@ TEST(CoreTimeLineVisualizer, test_CollectInstrEvents_should_generate_intra_flow_
     std::vector<MergeInfo> setVec {setIntra};
     std::vector<MergeInfo> waitVec {waitIntra};
     std::vector<nlohmann::json> coreJson;
-    core.CollectInstrEvents("core0.veccore0", setVec, coreJson);
-    core.CollectInstrEvents("core0.cubecore0", waitVec, coreJson);
+    core.CollectInstrEvents("core0.veccore0", setVec, coreJson, nullptr);
+    core.CollectInstrEvents("core0.cubecore0", waitVec, coreJson, nullptr);
     core.CollectIntraBlockFlowEvents();
 
     ASSERT_EQ(core.coresJsonList_.size(), 6);
@@ -320,7 +320,7 @@ TEST(CoreTimeLineVisualizer, test_CollectInstrEvents_collect_json_success_of_310
     m3.name = "set_event";
     m3.detail = "pipe_type: L2,tigger_pipe: SCALAR,event_id: 0";
     std::vector<MergeInfo> mergeVec {m1, m2, m3};
-    core.CollectInstrEvents("core0", mergeVec, coreJsonList);
+    core.CollectInstrEvents("core0", mergeVec, coreJsonList, nullptr);
 
     nlohmann::json scalar, waitBegin, waitEnd, setBegin, setEnd, flows, flowt;
     for (const auto &i: coreJsonList) {

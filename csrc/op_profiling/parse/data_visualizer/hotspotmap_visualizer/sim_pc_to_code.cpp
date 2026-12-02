@@ -50,14 +50,19 @@ void SimPcToCode::UpdateInstrDetail(std::vector<MergeInfo> &instrList, MergeInfo
             selectedInstr.processBytes += instrList[i].processBytes;
         }
         selectedInstr.vecUtilization = std::min(selectedInstr.vecUtilization, instrList[i].vecUtilization);
-        selectedInstr.ubReadConflict = std::max(selectedInstr.ubReadConflict, instrList[i].ubReadConflict);
-        selectedInstr.ubWriteConflict = std::max(selectedInstr.ubWriteConflict, instrList[i].ubWriteConflict);
+        if (simConfig_.GetChipTypeProduct() != ChipProductType::ASCEND950_SERIES) {
+            selectedInstr.ubReadConflict = std::max(selectedInstr.ubReadConflict, instrList[i].ubReadConflict);
+            selectedInstr.ubWriteConflict = std::max(selectedInstr.ubWriteConflict, instrList[i].ubWriteConflict);
+        }
     }
 }
 
 void SimPcToCode::InitNewInstrInfo(InstrInfo &instrInfo)
 {
     instrInfo.cceCode = "";
+    if (hasUbBankData_) {
+        instrInfo.ubBank.resize(cores_.size());
+    }
     instrInfo.gprCount.resize(cores_.size(), 0);
     instrInfo.processBytes.resize(cores_.size(), -1);
     instrInfo.vecUtilization.resize(cores_.size(), -1);
@@ -72,7 +77,7 @@ void SimPcToCode::InitNewInstrInfo(InstrInfo &instrInfo)
 }
 
 void SimPcToCode::UpdatePCStat(const MergeInfo &selectedInstr, const std::string &coreName, const CycleInfo &cycleInfo,
-    int callCount)
+    int callCount, const UbBankCounts &ubBank)
 {
     auto coreIndex = distance(cores_.begin(), find(cores_.begin(), cores_.end(), coreName));
     if (static_cast<size_t>(coreIndex) >= cores_.size()) {
@@ -104,6 +109,9 @@ void SimPcToCode::UpdatePCStat(const MergeInfo &selectedInstr, const std::string
             instrInfo.processBytes[coreIndex] = selectedInstr.processBytes;
         }
         instrInfo.vecUtilization[coreIndex] = selectedInstr.vecUtilization;
+        if (!instrInfo.ubBank.empty()) {
+            instrInfo.ubBank[coreIndex] = ubBank;
+        }
         instrInfo.ubReadConflict[coreIndex] = selectedInstr.ubReadConflict;
         instrInfo.ubWriteConflict[coreIndex] = selectedInstr.ubWriteConflict;
         instrInfo.cycles[coreIndex] = cycleInfo.cycles;
@@ -126,6 +134,9 @@ void SimPcToCode::UpdatePCStat(const MergeInfo &selectedInstr, const std::string
             instrInfoMap_[selectedInstr.pc].processBytes[coreIndex] = selectedInstr.processBytes;
         }
         instrInfoMap_[selectedInstr.pc].vecUtilization[coreIndex] = selectedInstr.vecUtilization;
+        if (!instrInfoMap_[selectedInstr.pc].ubBank.empty()) {
+            instrInfoMap_[selectedInstr.pc].ubBank[coreIndex] = ubBank;
+        }
         instrInfoMap_[selectedInstr.pc].ubReadConflict[coreIndex] = selectedInstr.ubReadConflict;
         instrInfoMap_[selectedInstr.pc].ubWriteConflict[coreIndex] = selectedInstr.ubWriteConflict;
         instrInfoMap_[selectedInstr.pc].cycles[coreIndex] = cycleInfo.cycles;
@@ -144,6 +155,8 @@ void SimPcToCode::CalCulate()
     if (simDataMapPtr == nullptr) {
         return;
     }
+    hasUbBankData_ = simConfig_.GetChipTypeProduct() == ChipProductType::ASCEND950_SERIES &&
+        HasUbBankData(*simDataMapPtr);
     ThreadPool pool(simConfig_.GetThreads());
     pool.Start();
     for (auto &coreNameWithData: *simDataMapPtr) {
@@ -153,6 +166,7 @@ void SimPcToCode::CalCulate()
     }
     pool.WaitAllTasks();
     pool.Stop();
+
 }
 
 void SimPcToCode::CalCycles(const std::vector<MergeInfo> &instrList, Serialization::CycleInfo &cycleInfo)
@@ -191,6 +205,8 @@ void SimPcToCode::Statistic(const std::string &coreName, SimData &data)
         MergeInfo selectedInstr = instrList.second.front();
         UpdateInstrDetail(instrList.second, selectedInstr);
         if (isA5) {
+            selectedInstr.ubReadConflict = -1;
+            selectedInstr.ubWriteConflict = -1;
             selectedInstr.vecUtilization = -1.0f;
             if (data.simdVf != nullptr) {
                 const auto metric = data.simdVf->byPc.find(instrList.first);
@@ -205,10 +221,17 @@ void SimPcToCode::Statistic(const std::string &coreName, SimData &data)
         if (cycleInfo.scalarCyc > 0) {
             hasScalarCyc_ = true;
         }
-        UpdatePCStat(selectedInstr, coreName, cycleInfo, callCount);
         float runningTime = CalculateRunningTime(instrList.second, simConfig_.GetChipType());
-        InstrExe instrExe = {selectedInstr.name, selectedInstr.pipe, selectedInstr.pc, callCount, cycleInfo.cycles,
-            runningTime, "\"" + selectedInstr.detail + "\""};
+        UbBankCounts ubBank;
+        if (data.ubBank != nullptr) {
+            const auto metric = data.ubBank->byPc.find(selectedInstr.pc);
+            if (metric != data.ubBank->byPc.end()) {
+                ubBank = metric->second;
+            }
+        }
+        UpdatePCStat(selectedInstr, coreName, cycleInfo, callCount, ubBank);
+        InstrExe instrExe = {selectedInstr.name, selectedInstr.pipe, selectedInstr.pc, callCount,
+                             cycleInfo.cycles, runningTime, "\"" + selectedInstr.detail + "\""};
         exeStatList.emplace_back(instrExe);
     }
     if (!WriteExeStat(coreName, exeStatList)) {

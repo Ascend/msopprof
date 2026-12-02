@@ -39,6 +39,26 @@ using namespace Utility;
 using namespace Profiling;
 
 namespace Serialization {
+namespace {
+void AddUbBankJson(nlohmann::json &json, const std::vector<Profiling::UbBankCounts> &metrics)
+{
+    if (metrics.empty()) {
+        return;
+    }
+    json["UB Read Conflict"] = nlohmann::json::array();
+    json["UB Write Conflict"] = nlohmann::json::array();
+    for (const auto &metric : metrics) {
+        json["UB Read Conflict"].push_back(metric.read.Value());
+        json["UB Write Conflict"].push_back(metric.write.Value());
+    }
+}
+void AddUbBankDtype(nlohmann::json &json)
+{
+    // Keep exact uint64 decimal strings and N/A for A5, including the reused columns.
+    json["UB Read Conflict"] = static_cast<int>(Utility::VisualizeBinDType::STRING);
+    json["UB Write Conflict"] = static_cast<int>(Utility::VisualizeBinDType::STRING);
+}
+}
 
 void CodeLine::ToJson(nlohmann::json &lineDetails)
 {
@@ -49,6 +69,11 @@ void CodeLine::ToJson(nlohmann::json &lineDetails)
     lineDetails["GPR Count"] = this->gprCount;
     lineDetails["Process Bytes"] = this->processBytes;
     lineDetails["Vector Utilization Percentage"] = this->vecUtilization;
+    if (!ubReadConflict.empty()) {
+        lineDetails["UB Read Conflict"] = ubReadConflict;
+        lineDetails["UB Write Conflict"] = ubWriteConflict;
+    }
+    AddUbBankJson(lineDetails, this->ubBank);
 }
 
 bool ApiData::FileStats(CodeInstrData &codeInstrData, const std::string &outputPath, nlohmann::json &apiJson)
@@ -60,6 +85,8 @@ bool ApiData::FileStats(CodeInstrData &codeInstrData, const std::string &outputP
     }
     apiFileJson["Cores"] = codeInstrData.cores;
     FileDtypeStats(apiFileJson);
+    bool hasUbBank = false;
+    bool hasLegacyUbBank = false;
     vector<nlohmann::json> fileJsonList;
     for (CodeFile &file: codeInstrData.files) {
         nlohmann::json fileJson;
@@ -68,10 +95,19 @@ bool ApiData::FileStats(CodeInstrData &codeInstrData, const std::string &outputP
         for (CodeLine &line: file.lines) {
             nlohmann::json lineDetails;
             line.ToJson(lineDetails);
+            hasUbBank = hasUbBank || !line.ubBank.empty();
+            hasLegacyUbBank = hasLegacyUbBank || !line.ubReadConflict.empty();
             linesJson.emplace_back(lineDetails);
         }
         fileJson["Lines"] = linesJson;
         fileJsonList.emplace_back(fileJson);
+    }
+    if (hasLegacyUbBank) {
+        apiFileJson["Files Dtype"]["Lines"]["UB Read Conflict"] = FileDtype{}.ubReadConflict;
+        apiFileJson["Files Dtype"]["Lines"]["UB Write Conflict"] = FileDtype{}.ubWriteConflict;
+    }
+    if (hasUbBank) {
+        AddUbBankDtype(apiFileJson["Files Dtype"]["Lines"]);
     }
     apiJson["Files"] = fileJsonList;
     apiFileJson["Files"] = fileJsonList;
@@ -145,6 +181,7 @@ void InstrInfo::ToJson(nlohmann::json &instrDetails, bool hasStallCyc, bool hasS
     instrDetails["Vector Utilization Percentage"] = this->vecUtilization;
     instrDetails["UB Read Conflict"] = this->ubReadConflict;
     instrDetails["UB Write Conflict"] = this->ubWriteConflict;
+    AddUbBankJson(instrDetails, ubBank);
 }
 
 bool ApiData::InstrStats(CodeInstrData &codeInstrData, const std::string &outputPath, nlohmann::json &apiJson)
@@ -153,6 +190,11 @@ bool ApiData::InstrStats(CodeInstrData &codeInstrData, const std::string &output
     apiInstrJson["Cores"] = codeInstrData.cores;
     vector<nlohmann::json> instrJsonList;
     InstrDtypeStats(apiInstrJson, codeInstrData.hasStallCyc, codeInstrData.hasScalarCyc);
+    if (std::any_of(codeInstrData.instrs.begin(), codeInstrData.instrs.end(), [](const InstrInfo &row) {
+        return !row.ubBank.empty();
+    })) {
+        AddUbBankDtype(apiInstrJson["Instructions Dtype"]["Instructions"]);
+    }
     if (codeInstrData.instrs.empty()) {
         LogError("Instr info list is empty");
         return false;

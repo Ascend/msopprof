@@ -58,7 +58,7 @@ private:
     void UpdateInstrDetail(std::vector<MergeInfo> &instrList, MergeInfo &selectedInstr) const;
     void InitNewInstrInfo(Serialization::InstrInfo &instrInfo);
     void UpdatePCStat(const MergeInfo &selectedInstr, const std::string &coreName,
-        const Serialization::CycleInfo &cycleInfo, int callCount);
+        const Serialization::CycleInfo &cycleInfo, int callCount, const UbBankCounts &ubBank);
     bool WriteExeStat(const std::string &coreName, std::vector<InstrExe> &exeStatList);
     std::string GetAscendCInnerCode(uint64_t pc);
 
@@ -68,6 +68,7 @@ private:
     Pc2CodeMap& pc2code_;
     DataCenter &dataCenter_;
     std::vector<std::string> cores_;
+    bool hasUbBankData_ = false;
     std::mutex instrInfoMutex_;
     std::unordered_map<uint64_t, size_t> instrSourceCoreIndex_;
     bool hasStallCyc_ = false;

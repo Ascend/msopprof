@@ -82,11 +82,11 @@ public:
 private:
     bool ParseByCore(const std::string &coreName, SimData &data);
     void CollectInstrEvents4SepTrace(std::vector<MergeInfo> &instrs, std::vector<nlohmann::json> &coreJsonList,
-    std::set<std::string> &pipeSet);
+        std::set<std::string> &pipeSet, const UbBankConflictTable *ubBank = nullptr);
     void CollectUserMarkEvents(const SimData &data, std::vector<nlohmann::json> &coreJsonList);
     void CollectEvents(const std::map<int, std::vector<MergeInfo>> &instrsGroup,
         std::vector<nlohmann::json> &coreJsonList, std::map<std::string, std::vector<XEvent>> &setFlagRecord,
-        std::map<std::string, std::vector<XEvent>> &waitFlagRecord);
+        std::map<std::string, std::vector<XEvent>> &waitFlagRecord, const UbBankConflictTable *ubBank);
     void CollectFlagAndFlowEventsForSep(std::vector<nlohmann::json> &coreJsonList,
         std::map<std::string, std::vector<XEvent>> &setFlagRecord,
         std::map<std::string, std::vector<XEvent>> &waitFlagRecord);
@@ -102,7 +102,7 @@ private:
         const std::string &threadName, int pid) const;
     void AddProcessMetaData(std::vector<nlohmann::json> &coreJsonList, const std::string &pipe, int pid) const;
     void CollectSIMTEvents(std::map<int, std::vector<MergeInfo>> &instrsGroup,
-                           std::vector<nlohmann::json> &coreJsonList);
+                           std::vector<nlohmann::json> &coreJsonList, const UbBankConflictTable *ubBank);
     bool WriteSepJson(const std::string &filePath, std::vector<nlohmann::json> &coreJsonList) const;
     bool AddScalarHeadEvents(const MergeInfo &instr, const std::string &groupId, const XEvent &event,
         std::vector<nlohmann::json> &json) const;

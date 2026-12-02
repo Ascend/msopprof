@@ -37,6 +37,9 @@ struct UpdateCode {
     std::string code;
     std::set<uint64_t> pcSet;
     float vecUtilization;
+    int ubReadConflict;
+    int ubWriteConflict;
+    UbBankCounts ubBank;
 };
 
 void SimCodeToPc::CalCulate()
@@ -45,6 +48,8 @@ void SimCodeToPc::CalCulate()
     if (simDataMapPtr == nullptr) {
         return;
     }
+    hasUbBankData_ = simConfig_.GetChipTypeProduct() == ChipProductType::ASCEND950_SERIES &&
+        HasUbBankData(*simDataMapPtr);
     ThreadPool pool(simConfig_.GetThreads());
     pool.Start();
     for (auto &coreNameWithData: *simDataMapPtr) {
@@ -76,19 +81,26 @@ void SimCodeToPc::Statistic(const std::string &coreName, SimData &data)
         int cycles = CalCycles(instrList.second);
         int maxRegister = -1;
         int processBytes = 0;
+        int ubReadConflict = -1;
+        int ubWriteConflict = -1;
         for (size_t i = 0; i < instrList.second.size(); i++) {
             // user mark类指令不参与计算GPR使用等数据，固定展示NA
             if (instrList.second[i].pipe == USER_MARK) {
                 continue;
             }
             maxRegister = std::max(maxRegister, instrList.second[i].gprCount);
+            if (simConfig_.GetChipTypeProduct() != ChipProductType::ASCEND950_SERIES) {
+                ubReadConflict = std::max(ubReadConflict, instrList.second[i].ubReadConflict);
+                ubWriteConflict = std::max(ubWriteConflict, instrList.second[i].ubWriteConflict);
+            }
             processBytes += instrList.second[i].processBytes;
         }
         float runningTime = CalculateRunningTime(instrList.second, simConfig_.GetChipType());
         std::for_each(instrList.second.begin(), instrList.second.end(), [&](MergeInfo &i) {
             pcSet.insert(i.pc);
         });
-        struct UpdateCode updateCode = {callCount, cycles, maxRegister, processBytes, instrList.first, pcSet, -1.0f};
+        struct UpdateCode updateCode = {callCount, cycles, maxRegister, processBytes, instrList.first, pcSet,
+            -1.0f, ubReadConflict, ubWriteConflict, {}};
         SimdVfUtilization utilization;
         if (data.simdVf != nullptr) {
             for (const auto pc : pcSet) {
@@ -99,6 +111,14 @@ void SimCodeToPc::Statistic(const std::string &coreName, SimData &data)
             }
         }
         updateCode.vecUtilization = utilization.Percentage();
+        if (data.ubBank != nullptr) {
+            for (const auto pc : pcSet) {
+                const auto metric = data.ubBank->byPc.find(pc);
+                if (metric != data.ubBank->byPc.end()) {
+                    updateCode.ubBank.Add(metric->second);
+                }
+            }
+        }
         UpdateCodeStat(updateCode, coreName);
         CodeExe codeExe = {callCount, cycles, runningTime, instrList.first};
         exeStatList.emplace_back(codeExe);
@@ -141,6 +161,11 @@ bool SimCodeToPc::UpdateCodeStat(const struct UpdateCode &updateCode, const std:
             codeInfoMap_[codeFile][line].gprCount.resize(cores_.size(), 0);
             codeInfoMap_[codeFile][line].processBytes.resize(cores_.size(), -1);
             codeInfoMap_[codeFile][line].vecUtilization.resize(cores_.size(), -1.0f);
+            codeInfoMap_[codeFile][line].ubReadConflict.resize(cores_.size(), -1);
+            codeInfoMap_[codeFile][line].ubWriteConflict.resize(cores_.size(), -1);
+            if (hasUbBankData_) {
+                codeInfoMap_[codeFile][line].ubBank.resize(cores_.size());
+            }
             if (!StoiConverter(line, codeInfoMap_[codeFile][line].line)) {
                 LogWarn("Failed to convert line [%d] str to int", codeInfoMap_[codeFile][line].line);
                 return false;
@@ -155,6 +180,11 @@ bool SimCodeToPc::UpdateCodeStat(const struct UpdateCode &updateCode, const std:
         codeInfoMap_[codeFile][line].cycles[index] = updateCode.cycles;
         codeInfoMap_[codeFile][line].gprCount[index] = updateCode.gprCount;
         codeInfoMap_[codeFile][line].vecUtilization[index] = updateCode.vecUtilization;
+        codeInfoMap_[codeFile][line].ubReadConflict[index] = updateCode.ubReadConflict;
+        codeInfoMap_[codeFile][line].ubWriteConflict[index] = updateCode.ubWriteConflict;
+        if (!codeInfoMap_[codeFile][line].ubBank.empty()) {
+            codeInfoMap_[codeFile][line].ubBank[index] = updateCode.ubBank;
+        }
         if (updateCode.processBytes != 0) {
             // updateCode.processBytes=0 should be displayed as NA
             codeInfoMap_[codeFile][line].processBytes[index] = updateCode.processBytes;
@@ -223,7 +253,13 @@ std::vector<CodeFile> SimCodeToPc::GetCodeFile()
     for (const auto &codeInfo: codeInfoMap_) {
         CodeFile codeFile;
         codeFile.file = codeInfo.first;
-        for (const auto &codeLines: codeInfo.second) {codeFile.lines.emplace_back(codeLines.second);}
+        for (const auto &codeLines: codeInfo.second) {
+            auto line = codeLines.second;
+            // Source UB columns belong to A5 result counts; legacy products keep their schema.
+            line.ubReadConflict.clear();
+            line.ubWriteConflict.clear();
+            codeFile.lines.emplace_back(std::move(line));
+        }
         files.emplace_back(codeFile);
     }
     return files;

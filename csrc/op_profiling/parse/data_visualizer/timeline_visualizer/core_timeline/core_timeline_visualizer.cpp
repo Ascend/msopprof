@@ -178,7 +178,7 @@ bool CoreTimeLineVisualizer::ParseByCore(const std::string &coreName, SimData &d
         return instr1.pc < instr2.pc;
     });
     CollectLaneOrderEvents(coreName, instrs, coreJson);
-    CollectInstrEvents(coreName, instrs, coreJson);
+    CollectInstrEvents(coreName, instrs, coreJson, data.ubBank.get());
 
     // get cache events in this place
     std::shared_ptr<CacheDetailTable> cacheDetailTable = data.caches;
@@ -191,7 +191,7 @@ bool CoreTimeLineVisualizer::ParseByCore(const std::string &coreName, SimData &d
                 }
             return instr1.pc < instr2.pc;
         });
-        CollectInstrEvents(coreName, cache, coreJson);
+        CollectInstrEvents(coreName, cache, coreJson, nullptr);
     }
     CollectUserMarkEvents(coreName, data, coreJson);
     std::lock_guard<std::mutex> lock(timeLineLock_);
@@ -243,7 +243,7 @@ void CoreTimeLineVisualizer::CollectLaneOrderEvents(const std::string &coreName,
 }
 
 void CoreTimeLineVisualizer::CollectInstrEvents(const std::string &coreName, std::vector<MergeInfo> &instrs,
-    std::vector<nlohmann::json> &coreJson)
+    std::vector<nlohmann::json> &coreJson, const UbBankConflictTable *ubBank)
 {
     std::map<std::string, uint64_t> pipeEndTime;
     std::map<std::string, uint32_t> markCnt;
@@ -291,7 +291,7 @@ void CoreTimeLineVisualizer::CollectInstrEvents(const std::string &coreName, std
         if (pipeEndTime.count(instr.pipe) == 0 || instr.endTick > pipeEndTime.at(instr.pipe)) {
             pipeEndTime[instr.pipe] = instr.endTick;
         }
-        GenerateEvent(instr, evtArgs, coreName, instr.name + std::to_string(count), coreJson);
+        GenerateEvent(instr, evtArgs, coreName, instr.name + std::to_string(count), coreJson, ubBank);
         count++;
     }
     CollectFlowEvents(setFlagRecord, waitFlagRecord, coreJson);
@@ -482,7 +482,7 @@ bool CoreTimeLineVisualizer::AddScalarHeadEvents(
 }
 
 void CoreTimeLineVisualizer::GenerateEvent(const MergeInfo &instr, const EventArgs &evtArgs,
-    const std::string &coreName, const std::string &groupId, std::vector<nlohmann::json> &json) const {
+    const std::string &coreName, const std::string &groupId, std::vector<nlohmann::json> &json, const UbBankConflictTable *ubBank) const {
     uint64_t startCycle = instr.startTick;
     uint64_t durationCycle = (instr.endTick >= instr.startTick) ? instr.endTick - instr.startTick : 0;
     if (instr.name == "BAR") {
@@ -505,6 +505,7 @@ void CoreTimeLineVisualizer::GenerateEvent(const MergeInfo &instr, const EventAr
     }
     nlohmann::json jsonData;
     event.ToJson(jsonData);
+    AddUbBankArgs(jsonData["args"], instr, ubBank);
     if (AddScalarHeadEvents(instr, groupId, event, json)) {
         jsonData["group_id"] = groupId;
     }

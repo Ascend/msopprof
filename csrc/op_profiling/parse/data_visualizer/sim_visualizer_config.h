@@ -34,6 +34,7 @@ struct SimData {
     std::shared_ptr<Parse::CacheDetailTable> caches;
     std::shared_ptr<UserMarkStruct> userMarks;
     std::shared_ptr<SimdVfResultTable> simdVf;
+    std::shared_ptr<UbBankConflictTable> ubBank;
 };
 
 constexpr int DEFAULT_MHZ = 1850;
