@@ -42,6 +42,7 @@ public:
         Common::DvciCacheLog dvcIcacheLog;
         Common::DvcMteLog dvcMteLog;
         Common::DvcCcuLog dvcCcuLog;
+        Common::DvcUbReqLog dvcUbReqLog;
         CollectLogStart collectLogStart;
     };
     PacketParseRet ProcessMsg(const std::string &msg, size_t &idx);
@@ -59,6 +60,7 @@ private:
     PacketParseRet ProcessMteData();
     PacketParseRet ProcessICacheData();
     PacketParseRet ProcessCcuData();
+    PacketParseRet ProcessUbReqData();
     PacketParseRet ProcessCollectStartMessage();
     bool IsPacketHeadValid() const;
 

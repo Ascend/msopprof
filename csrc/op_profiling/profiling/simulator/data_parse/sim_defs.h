@@ -30,6 +30,7 @@
 #include "common/defs.h"
 #include "thread_safe_unordered_map.h"
 #include "common/prof_args.h"
+#include "include/opprof/CamodelLogProtocol.h"
 
 namespace Profiling {
 
@@ -154,6 +155,16 @@ struct SimdVfUtilization {
 // Per-PC totals from executions admitted by the existing timing merge.
 struct SimdVfResultTable {
     std::map<uint64_t, SimdVfUtilization> byPc;
+};
+
+constexpr char UB_REQ_DUMP_SUFFIX[] = ".ub.dump";
+constexpr char UB_REQ_DUMP_END[] = "[info] [UB_DUMP_END] version = 1 records = ";
+
+// Immutable raw callbacks after the existing receive stream has drained.
+struct UbBankLogTable {
+    std::vector<Common::DvcUbReqLog> logs;
+    bool invalid = false;
+    std::string coreName; // Offline file owner when physical/logical metadata is unavailable.
 };
 
 struct PoppedInstrParseInfo : InstrParseInfo {

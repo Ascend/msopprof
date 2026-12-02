@@ -155,10 +155,49 @@ private:
     std::shared_ptr<RealTimeCcuParserPlugin> realTimeCcuParserPlugin_;
 };
 
+class RealTimeUbBankParserPlugin : public SimDataParser {
+public:
+    RealTimeUbBankParserPlugin(DataCenter &dataCenter, SimDataParserConfig config)
+        : SimDataParser(dataCenter, config) {}
+    PluginErrorCode Entry() override;
+    void DependencyRegister() override
+    {
+        RegisterPluginName("RealTimeUbBankParser");
+        RegisterMandatoryDb({});
+        RegisterChip({ChipProductType::ASCEND950_SERIES});
+    }
+};
+
+class RealTimeUbBankParser : public RealTimeLogParer {
+public:
+    explicit RealTimeUbBankParser(RealTimeSimParseContext context);
+    void SetUbBankLog(const Common::DvcUbReqLog &log);
+    void Start() override
+    {
+        dataCenter_.Clear();
+        dataCenter_.DataStreamRegister<Common::DvcUbReqLog>();
+        pluginManager_.RunAllPluginsNoBlock();
+    }
+    void Stop() override
+    {
+        const auto stream = dataCenter_.GetStreamPtr<Common::DvcUbReqLog>();
+        if (stream != nullptr) {
+            stream->Shutdown();
+        }
+        pluginManager_.WaitForStop();
+    }
+    void Merge(const std::map<std::string, std::shared_ptr<DataCenter>> &centers,
+        bool normalFinish = false, const std::string &dumpDir = "");
+private:
+    std::shared_ptr<RealTimeUbBankParserPlugin> realTimeUbBankParserPlugin_;
+};
+
 class RealTimeDataParser {
 public:
-    explicit RealTimeDataParser(RealTimeSimParseContext context) : context_(std::move(context)),
-        realTimeInstrParser_(context_), realTimeICacheParser_(context_), realTimeMteParser_(context_), realTimeCcuParser_(context_) {}
+    explicit RealTimeDataParser(RealTimeSimParseContext context, bool dumpCallbackLog = false)
+        : context_(std::move(context)), dumpCallbackLog_(dumpCallbackLog),
+        realTimeInstrParser_(context_), realTimeICacheParser_(context_), realTimeMteParser_(context_),
+        realTimeCcuParser_(context_), realTimeUbBankParser_(context_) {}
     ~RealTimeDataParser()
     {
         std::lock_guard<std::mutex> lock(mtx_);
@@ -170,7 +209,8 @@ public:
         }
     }
     void Start(const std::string &outputPath, const std::string &kernelName);
-    void Stop();
+    // Only PROF_FINISH denotes a normal end; process-exit cleanup keeps the default false.
+    void Stop(bool normalFinish = false);
 
     bool IsCacheAndCcuSupported() const
     {
@@ -186,19 +226,22 @@ public:
     void SetICacheLog(const Common::DvciCacheLog &iCacheLog);
     void SetMteLog(const Common::DvcMteLog &dvcMteLog);
     void SetCcuLog(const Common::DvcCcuLog &ccuLog);
+    void SetUbBankLog(const Common::DvcUbReqLog &log);
     void InsertScalar(std::map<std::string, std::shared_ptr<Profiling::Parse::DataCenter>> &dataCenterMap);
     void InsertCache(std::map<std::string, std::shared_ptr<Profiling::Parse::DataCenter>> &dataCenterMap);
 private:
-    void ProcessAfterKernelExit();
+    void ProcessAfterKernelExit(bool normalFinish);
     void GetPc2Code();
 
     RealTimeSimParseContext context_;
+    bool dumpCallbackLog_;
     std::string outputPath_;
     std::string kernelName_;
     RealTimeInstrParser realTimeInstrParser_;
     RealTimeICacheParser realTimeICacheParser_;
     RealTimeMteParser realTimeMteParser_;
     RealTimeCcuParser realTimeCcuParser_;
+    RealTimeUbBankParser realTimeUbBankParser_;
     std::atomic<bool> isStop_ {true};
     std::thread afterExitProcessThr_;
     std::thread pc2CodeThr_;

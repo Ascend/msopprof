@@ -378,6 +378,14 @@ void Task::RegisterRunningEvent()
             return "";
         }}
     );
+    ProfStub::InjectionEvent::Instance().RegisterPacketHandler(
+        {ProfPacketType::UB_REQ_LOG, [&](const std::shared_ptr<ProfStub::Packet> &pkt, size_t) {
+            if (pkt != nullptr) {
+                realTimeDataParser_->SetUbBankLog(pkt->GetPayload().dvcUbReqLog);
+            }
+            return "";
+        }}
+    );
     if (enableCacheAndCcu) {
         ProfStub::InjectionEvent::Instance().RegisterPacketHandler(
             {ProfPacketType::ICACHE_LOG, [&](const std::shared_ptr<ProfStub::Packet>& pkt, size_t) {
@@ -409,7 +417,7 @@ void Task::RegisterRunningEvent()
         {ProfPacketType::PROF_FINISH, [&](const std::shared_ptr<ProfStub::Packet>& pkt, size_t) {
             (void)pkt;
             // 仿真结束事件负责冲刷剩余回调数据，Run() 中再次 Stop 可安全兜底异常退出路径。
-            realTimeDataParser_->Stop();
+            realTimeDataParser_->Stop(true);
             return "SUC";
         }}
     );

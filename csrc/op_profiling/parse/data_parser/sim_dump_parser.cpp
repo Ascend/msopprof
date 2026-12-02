@@ -16,6 +16,7 @@
 
 #include "parse/data_calculator/instr_detail_calculator/simd_vf_utilization_calculator.h"
 #include "parse/data_parser/instr_parser/instr_log_parser.h"
+#include "parse/data_parser/ub_bank_log_parser.h"
 #include "sim_dump_parser.h"
 #include "pc_process.h"
 #include "parse/data_parser/instr_parser/instr_parser.h"
@@ -46,6 +47,9 @@ void AnalySisFileByCore(Profiling::Parse::DataCenter &dataCenter, const SimParse
         enableResourceConflictRatio, enableOverhead, simParseContext.chipType};
     pluginManager.AddPlugin<Profiling::Parse::InstrParser>(dataCenter, config);
     pluginManager.AddPlugin<Profiling::Parse::ICacheParser>(dataCenter, config);
+    if (::GetProductSeriesType(simParseContext.chipType) == ChipProductType::ASCEND950_SERIES) {
+        pluginManager.AddPlugin<Profiling::Parse::UbBankLogParser>(dataCenter, config);
+    }
     if (enableOverhead) {
         pluginManager.AddPlugin<Profiling::Parse::CcuParser>(dataCenter, config);
     }
@@ -260,7 +264,8 @@ bool ParseDumpFile(const SimParseContext &simParseContext,
     std::shared_ptr<Profiling::Parse::DataCenter> &dataCenterPtr,
     std::shared_ptr<Pc2CodeMap> &pc2codePtr, uint32_t poolSize)
 {
-    constexpr uint32_t parsePlugin = 3;
+    const uint32_t parsePlugin =
+        ::GetProductSeriesType(simParseContext.chipType) == ChipProductType::ASCEND950_SERIES ? 4 : 3;
     auto coreSize = simParseContext.coresNamePair.size();
     MteThroughput mteThroughput;
     if (simParseContext.metricsConfig.pmSamplingEnable) {

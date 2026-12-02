@@ -16,11 +16,13 @@
 
 
 #include "real_time_data_parser.h"
+#include "profiling/simulator/data_parse/sim_defs.h"
 #include <algorithm>
 #include <utility>
 #include "json.hpp"
 #include "sim_data_parser.h"
 #include "sim_dump_parser.h"
+#include "ub_bank_log_parser.h"
 #include "ustring.h"
 #include "instr_encoding/instr_disassembler.h"
 namespace Profiling {
@@ -266,15 +268,22 @@ void RealTimeDataParser::SetICacheLog(const Common::DvciCacheLog &iCacheLog)
     realTimeICacheParser_.SetICacheLog(iCacheParseInfo);
 }
 
+void RealTimeDataParser::SetUbBankLog(const Common::DvcUbReqLog &log)
+{
+    realTimeUbBankParser_.SetUbBankLog(log);
+}
+
 void RealTimeDataParser::SetMteLog(const Common::DvcMteLog &dvcMteLog)
 {
     realTimeMteParser_.SetMteLog(dvcMteLog);
 }
 
-void RealTimeDataParser::ProcessAfterKernelExit()
+void RealTimeDataParser::ProcessAfterKernelExit(bool normalFinish)
 {
     std::map<std::string, std::shared_ptr<Profiling::Parse::DataCenter>> dateCenterMap;
     realTimeInstrParser_.Merge(dateCenterMap);
+    realTimeUbBankParser_.Merge(dateCenterMap, normalFinish,
+        dumpCallbackLog_ ? JoinPath({outputPath_, "dump"}) : "");
     std::shared_ptr<Profiling::Parse::DataCenter> InteDataCenterPtr = MakeShared<Profiling::Parse::DataCenter>();
     if (InteDataCenterPtr == nullptr) {
         LogWarn("Inter data center ptr create failed");
@@ -336,7 +345,7 @@ void RealTimeDataParser::GetPc2Code()
     });
 }
 
-void RealTimeDataParser::Stop()
+void RealTimeDataParser::Stop(bool normalFinish)
 {
     if (isStop_.exchange(true)) {
         return;
@@ -350,11 +359,14 @@ void RealTimeDataParser::Stop()
         realTimeMteParser_.Stop();
     }
     realTimeInstrParser_.Stop();
+    if (::GetProductSeriesType(context_.chipType) == ChipProductType::ASCEND950_SERIES) {
+        realTimeUbBankParser_.Stop();
+    }
     Utility::LogDebug("Real time all plugin stopped");
     {
         std::lock_guard<std::mutex> lock(mtx_);
-        afterExitProcessThr_ = std::thread([this] {
-            ProcessAfterKernelExit();
+        afterExitProcessThr_ = std::thread([this, normalFinish] {
+            ProcessAfterKernelExit(normalFinish);
         });
     }
 }
@@ -372,6 +384,10 @@ void RealTimeDataParser::Start(const std::string &outputPath, const std::string 
     kernelName_ = kernelName;
     Utility::RollbackPath(outputPath_, 1);
     const ChipProductType seriesType = ::GetProductSeriesType(context_.chipType);
+    if (seriesType == ChipProductType::ASCEND950_SERIES) {
+        Utility::LogDebug("Start to dispose ub bank log");
+        realTimeUbBankParser_.Start();
+    }
     if (seriesType == ChipProductType::ASCEND950_SERIES || seriesType == ChipProductType::ASCEND960_SERIES) {
         // A5/A6 kernels may execute helper functions outside the main kernel symbol range. Defer source mapping until
         // all actual PCs are collected so that real-time and offline parsing use the same PC set.
@@ -387,6 +403,137 @@ void RealTimeDataParser::Start(const std::string &outputPath, const std::string 
     if (context_.metricsConfig.pmSamplingEnable) {
         Utility::LogDebug("PMSampling is enabled. Start to dispose mte log");
         realTimeMteParser_.Start();
+    }
+}
+
+namespace {
+using UbBankLogMap = std::map<std::string, std::shared_ptr<UbBankLogTable>>;
+struct UbBankSession {
+    UbBankLogMap logs;
+    bool loss = false; // Session-wide loss must survive even when no core retained an event.
+};
+}
+
+RealTimeUbBankParser::RealTimeUbBankParser(RealTimeSimParseContext context)
+    : RealTimeLogParer(std::move(context), 1)
+{
+    realTimeUbBankParserPlugin_ = MakeShared<RealTimeUbBankParserPlugin>(dataCenter_,
+        SimDataParserConfig("", context_.parseCoreId, context_.enableResourceConflictRatio,
+            context_.metricsConfig.overHead, context_.chipType));
+    pluginManager_.AddPlugin(realTimeUbBankParserPlugin_);
+}
+
+void RealTimeUbBankParser::SetUbBankLog(const Common::DvcUbReqLog &log)
+{
+    using Kind = Common::UbReqLogKind;
+    if (log.kind != Kind::LOSS && !context_.parseCoreId.empty() && context_.parseCoreId.count(log.coreId) == 0) {
+        return;
+    }
+    const auto stream = dataCenter_.GetStreamPtr<Common::DvcUbReqLog>();
+    if (stream == nullptr) {
+        LogWarn("Cannot find DvcUbReqLog in data center");
+        return;
+    }
+    stream->Push(log);
+}
+
+PluginErrorCode RealTimeUbBankParserPlugin::Entry()
+{
+    const auto stream = dataCenter_.GetStreamPtr<Common::DvcUbReqLog>();
+    SetEntry(true);
+    UbBankSession session;
+    auto &logs = session.logs;
+    auto &loss = session.loss;
+    Common::DvcUbReqLog log{};
+    while (stream != nullptr && stream->Pop(log)) {
+        using Kind = Common::UbReqLogKind;
+        if (log.kind == Kind::LOSS) {
+            loss = true;
+            continue;
+        }
+        const char *subCoreName = Common::GetDvcSubCoreName(log.subCoreId);
+        if (subCoreName == nullptr) {
+            loss = true;
+            continue;
+        }
+        const std::string coreName = CORE + std::to_string(log.coreId) + "." + subCoreName;
+        auto &table = logs[coreName];
+        if (table == nullptr) {
+            table = MakeShared<UbBankLogTable>();
+        }
+        if (table == nullptr) {
+            LogWarn("Failed to create UB input table for %s", coreName.c_str());
+            logs.erase(coreName);
+            loss = true;
+            continue;
+        }
+        table->logs.push_back(log);
+    }
+    if (loss && logs.empty()) {
+        LogWarn("UB Bank data incomplete: no UB events retained after loss");
+    }
+    for (auto &core : logs) {
+        core.second->invalid = loss;
+    }
+    const auto table = MakeShared<UbBankSession>(std::move(session));
+    const bool registered = dataCenter_.DataTableRegister(table);
+    SetEntry(false);
+    if (!registered) {
+        LogWarn("Failed to register real-time UB input map");
+        return PluginErrorCode::NONBLOCKING_ERROR;
+    }
+    return PluginErrorCode::SUCCESS;
+}
+
+void RealTimeUbBankParser::Merge(const std::map<std::string, std::shared_ptr<DataCenter>> &centers,
+    bool normalFinish, const std::string &dumpDir)
+{
+    const auto session = dataCenter_.GetDbPtr<UbBankSession>();
+    if (session == nullptr) {
+        return;
+    }
+    auto &logs = session->logs;
+    // centers already contains only the instruction cores admitted by the existing core filter.
+    if (session->loss) {
+        for (const auto &core : centers) {
+            const auto instrs = core.second == nullptr ? nullptr : core.second->GetDbPtr<InstrDetailTable>();
+            const auto paired = instrs == nullptr ? nullptr : instrs->GetColumnData<MergeInfo>(InstrDetailTable::MERGE_INFO);
+            if (paired == nullptr || paired->empty()) {
+                continue;
+            }
+            const auto names = core.second->GetDbPtr<PhysicalAndLogicalPair>();
+            const auto &physicalName = names == nullptr ? core.first : names->first;
+            if (logs.count(physicalName) != 0) {
+                continue;
+            }
+            auto table = MakeShared<UbBankLogTable>();
+            if (table == nullptr) {
+                LogWarn("Failed to create incomplete UB input table for %s", physicalName.c_str());
+                continue;
+            }
+            table->invalid = true;
+            table->coreName = physicalName;
+            logs.emplace(physicalName, std::move(table));
+        }
+    }
+    for (const auto &core : logs) {
+        core.second->invalid = core.second->invalid || !normalFinish;
+    }
+    if (!dumpDir.empty()) {
+        for (const auto &core : logs) {
+            WriteUbBankDump(JoinPath({dumpDir, core.first + UB_REQ_DUMP_SUFFIX}), *core.second);
+        }
+    }
+    for (const auto &core : centers) {
+        if (core.second == nullptr || core.second->GetDbPtr<InstrDetailTable>() == nullptr) {
+            continue;
+        }
+        const auto names = core.second->GetDbPtr<PhysicalAndLogicalPair>();
+        const auto &physicalName = names == nullptr ? core.first : names->first;
+        const auto found = logs.find(physicalName);
+        if (found != logs.end() && !core.second->DataTableRegister(found->second)) {
+            LogWarn("Failed to register UB input table for %s", core.first.c_str());
+        }
     }
 }
 

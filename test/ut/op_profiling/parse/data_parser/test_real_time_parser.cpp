@@ -233,6 +233,7 @@ TEST(RealTimeDataParseTest, test_a5_extend_params_should_supply_warp_schedule_an
     parser.SetInstrLog(completeLog);
     usleep(100000);
     parser.realTimeInstrParser_.Stop();
+    parser.realTimeUbBankParser_.Stop();
     parser.isStop_ = true;
 
     std::map<std::string, std::shared_ptr<DataCenter>> dataCenterMap;

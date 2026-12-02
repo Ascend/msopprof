@@ -17,6 +17,7 @@
 
 #include "packet.h"
 #include <climits>
+#include <cstring>
 #include "common/dbi_defs.h"
 #include "securec.h"
 #include "log.h"
@@ -38,6 +39,7 @@ Packet::Packet(std::size_t clientId) : clientId_(clientId)
     msgParseFunc_.emplace(ProfPacketType::POPPED_LOG, std::bind(&Packet::ProcessInstrData, this));
     msgParseFunc_.emplace(ProfPacketType::ICACHE_LOG, std::bind(&Packet::ProcessICacheData, this));
     msgParseFunc_.emplace(ProfPacketType::MTE_LOG, std::bind(&Packet::ProcessMteData, this));
+    msgParseFunc_.emplace(ProfPacketType::UB_REQ_LOG, std::bind(&Packet::ProcessUbReqData, this));
     msgParseFunc_.emplace(ProfPacketType::CCU_LOG, std::bind(&Packet::ProcessCcuData, this));
     msgParseFunc_.emplace(ProfPacketType::COLLECT_START, std::bind(&Packet::ProcessCollectStartMessage, this));
     msgParseFunc_.emplace(ProfPacketType::PROF_FINISH, std::bind(&Packet::InitConfigAsk, this));
@@ -50,9 +52,29 @@ Packet::Packet(std::size_t clientId) : clientId_(clientId)
     msgMaxLength_.emplace(ProfPacketType::POPPED_LOG, instrLogMaxLength);
     msgMaxLength_.emplace(ProfPacketType::ICACHE_LOG, sizeof(Common::DvciCacheLog));
     msgMaxLength_.emplace(ProfPacketType::MTE_LOG, sizeof(Common::DvcMteLog));
+    msgMaxLength_.emplace(ProfPacketType::UB_REQ_LOG, sizeof(Common::DvcUbReqLog));
     msgMaxLength_.emplace(ProfPacketType::CCU_LOG, sizeof(Common::DvcCcuLog));
     msgMaxLength_.emplace(ProfPacketType::COLLECT_START, sizeof(CollectLogStart));
     msgMaxLength_.emplace(ProfPacketType::PROF_FINISH, 0);
+}
+
+PacketParseRet Packet::ProcessUbReqData()
+{
+    if (askMsg_.size() != sizeof(Common::DvcUbReqLog)) {
+        return PacketParseRet::FAILED;
+    }
+    Deserialize(askMsg_, payload_.dvcUbReqLog);
+    const auto &log = payload_.dvcUbReqLog;
+    if (log.version != 1 || log.kind > Common::UbReqLogKind::LOSS ||
+        std::memchr(log.instrName, '\0', sizeof(log.instrName)) == nullptr ||
+        std::memchr(log.description, '\0', sizeof(log.description)) == nullptr ||
+        (log.kind < Common::UbReqLogKind::LOSS && Common::GetDvcSubCoreName(log.subCoreId) == nullptr)) {
+        // The frame is fully consumed. Forward loss instead of letting normal finish hide the rejected record.
+        payload_.dvcUbReqLog = {};
+        payload_.dvcUbReqLog.version = 1;
+        payload_.dvcUbReqLog.kind = Common::UbReqLogKind::LOSS;
+    }
+    return PacketParseRet::SUCCESS;
 }
 
 PacketParseRet Packet::ProfPathAsk()

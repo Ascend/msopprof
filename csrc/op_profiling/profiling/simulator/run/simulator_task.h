@@ -54,7 +54,7 @@ public:
             std::string binaryLibrarySearchPath;
             profConfig->dump_ = profConfig->config_.empty() && !profConfig->cmd_.empty() &&
                 Utility::GetAscend950SimulatorLibPath(profConfig->cmd_.front(), binaryLibrarySearchPath);
-            // rawCallbackDump_ 只表示是否把实时回调的指令数据额外落盘；离线 dump 模式不产生该回调。
+            // rawCallbackDump_ 共用 dump 开关：instr 在注入侧落盘，UB 在主仓收集完成后落盘。
             profConfig->rawCallbackDump_ = !profConfig->dump_ && profConfig->rawCallbackDump_;
             if (profConfig->dump_) {
                 simulatorLibrarySearchPath = binaryLibrarySearchPath;
@@ -62,7 +62,7 @@ public:
                     "Ascend950 simulator library is loaded from lib; legacy offline dump mode is preserved");
             } else {
                 Utility::LogInfo("Ascend950 simulator library is loaded from camodel; real-time parsing is enabled%s",
-                    profConfig->rawCallbackDump_ ? " with instruction callback dump" : "");
+                    profConfig->rawCallbackDump_ ? " with callback dump" : "");
             }
         }
         // dump_ 决定解析通道：false 开启 CA 日志回传和实时解析，true 保留文件落盘后的离线解析。
@@ -73,7 +73,8 @@ public:
             std::set<int> coreIdSet = Utility::SplitString<int32_t>(profConfig->coreId_, '|');
             realTimeSimParseContext_ = RealTimeSimParseContext{coreIdSet,
                 profConfig->aicMetrics_.IsOn(ProfMetrics::RESOURCE_CONFLICT_RATIO), chipType, profConfig->aicMetrics_};
-            realTimeDataParser_ = std::make_shared<Parse::RealTimeDataParser>(realTimeSimParseContext_);
+            realTimeDataParser_ = std::make_shared<Parse::RealTimeDataParser>(
+                realTimeSimParseContext_, profConfig->rawCallbackDump_);
             needRegisterEvent_ = true;
         }
         if (isSetSocVersion) {
