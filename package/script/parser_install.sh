@@ -329,7 +329,7 @@ create_rel_softlink() {
 
     prepare_and_check_softlink_path "${softlink_abs}"
 
-    softlink_rel=$(echo | awk -v target="${target}" -v softlink="${softlink}" '
+    softlink_rel=$(awk -v target="${target}" -v softlink="${softlink}" '
         BEGIN {
             len_t = split(target, target_list, "/")
             len_s = split(softlink, softlink_list, "/")
@@ -360,7 +360,7 @@ create_rel_softlink() {
             }
             print rel_prefix rel_suffix
         }
-    ')
+    ' </dev/null)
 
     cd "${softlink_dir}"
 
