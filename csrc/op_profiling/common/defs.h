@@ -288,7 +288,8 @@ const MetricEventsMapType AIC_EVENTS_FOR_A5 = {
 };
 
 const MetricEventsMapType AIV_EVENTS_FOR_A5 = {
-    {std::string(Common::MsprofMetrics::PIPE_UTILIZATION),        {0, 1, 10, 52, 53, 514, 515, 1281}},
+    {std::string(Common::MsprofMetrics::PIPE_UTILIZATION),        {0, 1, 10, 52, 53, 514, 515, 1281, 1282, 1284,
+                                                                   1320, 1466, 1467, 1468}},
     {std::string(Common::MsprofMetrics::ARITHMETIC_UTILIZATION),  {1281, 1282, 1283, 1284}},
     {std::string(Common::MsprofMetrics::L2_CACHE),                {1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071}},
     {std::string(Common::MsprofMetrics::MEMORY),                  {512, 513, 514, 515, 516, 518, 1058, 1059, 1391,
@@ -316,8 +317,8 @@ const std::vector<uint16_t> REPLAY_AIV_EVENTS_FOR_A5 = {
     1070, 1071, 512,  513,  1344, 1366, 1376, 1377, 1378, 1379,
     52,   53,   516,  518,  1058, 1059, 1391, 1393, 1394, 0,
     1395, 1396, 1397, 1398, 1400, 1404, 1407, 1408, 0,    0,
-    10,   12,   14,   15,   0,    0,    0,    0,    0,    0,
-    1,    514,  515,  1281, 1282, 1283, 1284, 1466, 1467, 1468,
+    1,    10,   12,   14,   15,   0,    0,    0,    0,    0,
+    514,  515,  1281, 1282, 1283, 1284, 1320, 1466, 1467, 1468,
 };
 
 const std::vector<std::string> MAGICS = {"RT_DEV_BINARY_MAGIC_ELF_AIVEC", "RT_DEV_BINARY_MAGIC_ELF_AICUBE",

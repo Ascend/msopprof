@@ -485,7 +485,7 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 采集计算单元和搬运单元耗时和占比数据PipeUtilization.csv。建议优化数据搬运逻辑，提高带宽利用率。详情介绍请参见下表中的字段说明。
 
 > [!NOTE]
-> 
+>
 > - 单位GB/s表示每秒传输1GB的数据量。
 > - 表中的字段说明里每一个ratio的total cycle表示的是cube核或者vector核上的cycle数，其中ai*分为aic和aiv，aic指的是cube，aiv指的是vector。
 
@@ -612,6 +612,10 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
  |aiv_mte2_active_bw(GB/s)|代表MTE2类型指令（DDR->AI Core AIV搬运类指令）的活跃带宽。|
  |aic_mte1_active_bw(GB/s)|代表Cube单元MTE1的活跃带宽，具体涉及L1->L0A、L1->L0B这2个部分的通路数据。|
  |aic_mte2_active_bw(GB/s)|代表Cube单元MTE2的活跃带宽，具体涉及GM->L1、GM->L0A、GM->L0B这3条通路的数据。|
+|aiv_simt_instructions|代表 AI Vector Core 执行的 SIMT 指令总条数。|
+|aiv_simt_instruction_per_cycle|代表 AI Vector Core 在每个 SIMT VF 执行周期内平均执行的 SIMT 指令条数。|
+|aiv_simd_instructions|代表 AI Vector Core 执行的 SIMD 指令总条数。|
+|aiv_simd_instruction_per_cycle|代表 AI Vector Core 在每个 SIMD VF 执行周期内平均执行的 SIMD 指令条数。|
 <!-- end id17 -->
 
 ## ResourceConflictRatio（资源冲突占比）
@@ -680,7 +684,7 @@ bank group是指UB中的一组bank，每个bank group包含多个bank。bank con
 |aic_mte3_wait_ratio|代表MTE3被阻塞的cycle数在所有指令执行cycle数中占比。|
 
 > [!NOTE]
-> 
+>
 > 上表字段中的aic指的是AI Core。
 <!-- end id19 -->
 

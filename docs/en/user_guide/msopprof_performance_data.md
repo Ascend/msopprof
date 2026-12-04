@@ -601,6 +601,10 @@ The key fields are as follows.
 |aiv_mte2_active_bw(GB/s)|Active bandwidth for MTE2 instructions (DDR-to-AI Core AIV data transfer).|
 |aic_mte1_active_bw(GB/s)|Active bandwidth of MTE1 in the Cube unit, specifically involving the data of the two channels, L1-to-L0A and L1-to-L0B.|
 |aic_mte2_active_bw(GB/s)|Active bandwidth of MTE2 in the Cube unit, specifically involving the data of the three channels, GM-to-L1, GM-to-L0A, and GM-to-L0B.|
+|aiv_simt_instructions|Total number of SIMT instructions executed on the AI Vector Core.|
+|aiv_simt_instruction_per_cycle|Average number of SIMT instructions executed per SIMT VF execution cycle on the AI Vector Core.|
+|aiv_simd_instructions|Total number of SIMD instructions executed on the AI Vector Core.|
+|aiv_simd_instruction_per_cycle|Average number of SIMD instructions executed per SIMD VF execution cycle on the AI Vector Core.|
 <!-- end id17 -->
 
 ## ResourceConflictRatio (Resource Conflict Ratio)

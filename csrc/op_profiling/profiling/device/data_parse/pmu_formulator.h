@@ -304,6 +304,18 @@ const std::map<std::string, std::function<std::string(const CalculateParams &par
         return Ratio(params.pmuMap.At(1283), params.totalCycles);}},
     {"aiv_vec_simt_vf_ratio", [](const CalculateParams &params) {
         return Ratio(params.pmuMap.At(1284), params.totalCycles);}},
+    {"aiv_simt_instructions", [](const CalculateParams &params) {
+        uint64_t instructions = Utility::SafeAddAll<uint64_t>(
+            {params.pmuMap.At(1466), params.pmuMap.At(1467), params.pmuMap.At(1468)}, "SIMT instructions");
+        return std::to_string(instructions);}},
+    {"aiv_simt_instruction_per_cycle", [](const CalculateParams &params) {
+        uint64_t instructions = Utility::SafeAddAll<uint64_t>(
+            {params.pmuMap.At(1466), params.pmuMap.At(1467), params.pmuMap.At(1468)}, "SIMT instructions");
+        return Ratio(instructions, params.pmuMap.At(1284));}},
+    {"aiv_simd_instructions", [](const CalculateParams &params) {
+        return std::to_string(params.pmuMap.At(1320));}},
+    {"aiv_simd_instruction_per_cycle", [](const CalculateParams &params) {
+        return Ratio(params.pmuMap.At(1320), params.pmuMap.At(1282));}},
 
     {"aic_read_close_hit", [](const CalculateParams &params) { return std::to_string(params.pmuMap.At(1060)); }},
     {"aic_read_close_miss", [](const CalculateParams &params) { return std::to_string(params.pmuMap.At(1061)); }},

@@ -503,6 +503,10 @@ const std::vector<std::string> pipeForA5_ = {
     "aiv_mte3_ratio",
     "aiv_mte3_active_bw(GB/s)",
     "aiv_icache_miss_rate",
+    "aiv_simt_instructions",
+    "aiv_simt_instruction_per_cycle",
+    "aiv_simd_instructions",
+    "aiv_simd_instruction_per_cycle",
 };
 
 const std::vector<std::string> resourceConflictForA5_ = {
