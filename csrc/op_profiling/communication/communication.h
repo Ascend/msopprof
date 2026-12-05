@@ -16,6 +16,7 @@
 
 #ifndef MSOPT_COMMUNICATION_H
 #define MSOPT_COMMUNICATION_H
+#include <atomic>
 #include <string>
 #include <functional>
 #include <queue>
@@ -34,17 +35,19 @@ public:
     void Stop();
     void SendMsgAsyn(size_t clientId, const std::string &msg); // join the message to queue
     int32_t ReceiveMsg(size_t &clientId, std::string &msg);
-    Communication() : server_(RemoteProcess(CommType::SOCKET)) {}
+    Communication() : Communication(MAX_PENDING_RECEIVE_CHUNKS) {}
     ~Communication()
     {
         Stop();
     }
 private:
+    // SocketServer::Read supplies at most 1 KiB per chunk.
+    static constexpr size_t MAX_PENDING_RECEIVE_CHUNKS = 1024 * 1024;
+    explicit Communication(size_t maxReceiveChunks) : maxReceiveChunks_(maxReceiveChunks), server_(CommType::SOCKET) {}
     void MsgSend(); // set message in the queue
     int Write(size_t clientId, const std::string &msg) const;
     void MsgHandle(size_t &clientId, std::string &msg);
 
-    RemoteProcess server_;
     std::queue<Message> sendMsgQueue_;
     std::mutex sendMtx_;
     std::condition_variable sendCv_;
@@ -54,7 +57,11 @@ private:
     std::queue<Message> receiveMsgQueue_;
     std::mutex receiveMtx_;
     std::condition_variable receiveCv_;
-    bool runFlag_ { false };
+    std::condition_variable receiveSpaceCv_;
+    const size_t maxReceiveChunks_;
+    std::atomic<bool> runFlag_{false};
+    // Join socket callbacks before destroying the queue and its synchronization objects.
+    RemoteProcess server_;
 };
 }
 #endif // MSOPT_COMMUNICATION_H

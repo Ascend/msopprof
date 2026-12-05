@@ -39,12 +39,17 @@ int32_t Communication::ReceiveMsg(size_t &clientId, std::string &msg)
     clientId = message.clientId;
     msg = message.msg;
     receiveMsgQueue_.pop();
+    lk.unlock();
+    receiveSpaceCv_.notify_all();
     return msg.size();
 }
 
-void Communication::MsgHandle(size_t &clientId, std::string &msg)
-{
+void Communication::MsgHandle(size_t &clientId, std::string &msg) {
     std::unique_lock<std::mutex> lk(receiveMtx_);
+    receiveSpaceCv_.wait(lk, [this] { return !runFlag_ || receiveMsgQueue_.size() < maxReceiveChunks_; });
+    if (!runFlag_) {
+        return;
+    }
     receiveMsgQueue_.push({msg, clientId});
     receiveCv_.notify_one();
 }
@@ -81,9 +86,12 @@ void Communication::Start()
     server_.Start();
 }
 
-void Communication::Stop()
-{
-    runFlag_ = false;
+void Communication::Stop() {
+    {
+        std::lock_guard<std::mutex> lk(receiveMtx_);
+        runFlag_ = false;
+    }
+    receiveSpaceCv_.notify_all();
     sendCv_.notify_all();
     receiveCv_.notify_all();
     if (sendThread_.joinable()) {
