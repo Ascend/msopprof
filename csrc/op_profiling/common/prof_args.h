@@ -155,6 +155,8 @@ private:
                                                   std::vector<uint16_t> &eventVec) const;
 };
 
+bool ParseKernelIdSelectors(const std::string &input, std::vector<KernelIdSelector> &selectors);
+
 struct ProfArgs {
     bool printHelp { false };
     bool printVersion { false };
@@ -168,6 +170,7 @@ struct ProfArgs {
     std::string argApps;                // input apps with none option
     ProfMetricsAbilityConfig argAicMetrics { };
     std::string argKernelName;
+    std::string argKernelId;
     std::string argLaunchCount {"1" };
     std::string argLaunchSkipBeforeMatch {"0" };
     std::string argMstx {"false" };

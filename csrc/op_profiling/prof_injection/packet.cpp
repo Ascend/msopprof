@@ -58,8 +58,7 @@ Packet::Packet(std::size_t clientId) : clientId_(clientId)
     msgMaxLength_.emplace(ProfPacketType::PROF_FINISH, 0);
 }
 
-PacketParseRet Packet::ProcessUbReqData()
-{
+PacketParseRet Packet::ProcessUbReqData() {
     if (askMsg_.size() != sizeof(Common::DvcUbReqLog)) {
         return PacketParseRet::FAILED;
     }
@@ -79,7 +78,8 @@ PacketParseRet Packet::ProcessUbReqData()
 
 PacketParseRet Packet::ProfPathAsk()
 {
-    if (askMsg_.length() != sizeof(ProfDataPathConfig)) {
+    if (askMsg_.length() != sizeof(ProfDataPathConfig) ||
+        std::memchr(askMsg_.data(), '\0', sizeof(ProfDataPathConfig::kernelName)) == nullptr) {
         LogDebug("Packet for DATA_PATH invalid, expect length: %lu, actual length: %lu.",
                  sizeof(ProfDataPathConfig), askMsg_.length());
         return PacketParseRet::FAILED;

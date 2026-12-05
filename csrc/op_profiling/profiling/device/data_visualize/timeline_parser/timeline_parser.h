@@ -161,6 +161,8 @@ public:
         return {value, "vector time"};
     }
 
+    bool IsStreamExpand() const { return opBasicInfoObj_ != nullptr && opBasicInfoObj_->IsStreamExpand(); }
+
 private :
     void SortTimelineByIds(uint32_t coreNums);
     std::string opType_;

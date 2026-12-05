@@ -212,6 +212,12 @@ inline std::string ToUpper(const std::string &s) {
 }
 
 std::string KernelNameConver(const std::string& kernelName);
+
+inline bool IsKernelNamePattern(const std::string &pattern, std::size_t maxLength) {
+    static const std::regex namePattern("^[A-Za-z0-9_*]+$");
+    return pattern.size() <= maxLength && std::regex_match(pattern, namePattern);
+}
+
 bool IsStringCharValid(const std::string &inputString, std::string &msg);
 bool GetUint64ListFromStr(const std::regex &pattern, const std::string &inputStr, std::vector<uint64_t> &resValueList);
 bool StollConverter(const std::string &numString, int64_t &num, int32_t radix = RADIX_10, bool strict = true);

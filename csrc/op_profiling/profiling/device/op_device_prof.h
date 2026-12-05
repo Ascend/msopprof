@@ -35,6 +35,7 @@ public:
     uint16_t warmUp_;
     std::string coreId_;
     std::string instrTimelinePipe_;
+    std::vector<Common::KernelIdSelector> kernelIdSelectors_;
 };
 
 }

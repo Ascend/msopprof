@@ -119,17 +119,34 @@ void DBIParser::ParseMemoryChart(std::size_t key, const std::string &msg, const 
     }
 }
 
+std::size_t DBIParser::ResolveSampleKey(std::size_t clientId, uint64_t sampleId) {
+    const std::pair<std::size_t, uint64_t> sampleKey{clientId, sampleId};
+    auto it = sampleKeys_.find(sampleKey);
+    if (it != sampleKeys_.end()) {
+        return it->second;
+    }
+    const std::size_t key = nextSampleKey_++;
+    sampleKeys_[sampleKey] = key;
+    memoryChartMetrics_[key].sampleKey = sampleKey;
+    return key;
+}
+
 void DBIParser::TryDumpMemoryChartMetrics(std::size_t clientId)
 {
     MemoryChartMetrics metrics;
     {
         std::lock_guard<std::mutex> lock(parseMutex_);
-        MemoryChartMetrics &tmpMetrics = memoryChartMetrics_[clientId];
+        auto it = memoryChartMetrics_.find(clientId);
+        if (it == memoryChartMetrics_.end()) {
+            return;
+        }
+        MemoryChartMetrics &tmpMetrics = it->second;
         if (!tmpMetrics.endFlag || tmpMetrics.receivedPacket > tmpMetrics.processedPacket) {
             return;
         }
-        metrics = std::move(memoryChartMetrics_[clientId]);
-        memoryChartMetrics_.erase(clientId);
+        sampleKeys_.erase(tmpMetrics.sampleKey);
+        metrics = std::move(tmpMetrics);
+        memoryChartMetrics_.erase(it);
     }
     VerifyAndDump(metrics);
 }
@@ -159,7 +176,6 @@ void DBIParser::PacketHandler(std::size_t clientId, const std::string &msg)
     }
     {
         std::lock_guard<std::mutex> lock(parseMutex_);
-        memoryChartMetrics_[clientId].receivedPacket++;
         memoryChartMetrics_[clientId].overflow += dbiDataHeader.overflow;
     }
     ParseMemoryChart(clientId, msg, dbiDataHeader);
@@ -172,7 +188,17 @@ void DBIParser::PacketHandler(std::size_t clientId, const std::string &msg)
 
 void DBIParser::ParsePacket(std::size_t clientId, std::string &&msg)
 {
-    pool_.AddTask(std::bind(&DBIParser::PacketHandler, this, clientId, std::move(msg)));
+    std::size_t key = clientId;
+    if (msg.size() >= sizeof(DBIDataHeader)) {
+        DBIDataHeader dbiDataHeader{};
+        Communication::Deserialize(msg, dbiDataHeader);
+        std::lock_guard<std::mutex> lock(parseMutex_);
+        key = ResolveSampleKey(clientId, dbiDataHeader.sampleId);
+        if (dbiDataHeader.endFlag == 0) {
+            ++memoryChartMetrics_[key].receivedPacket;
+        }
+    }
+    pool_.AddTask(std::bind(&DBIParser::PacketHandler, this, key, std::move(msg)));
     {
         std::lock_guard<std::mutex> lock(parseMutex_);
         if (started_ == State::INITED) {

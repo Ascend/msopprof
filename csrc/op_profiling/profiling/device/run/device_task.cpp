@@ -81,6 +81,7 @@ bool DeviceTask::Run() {
         taskRes = OpRunner::RunOpBinary(cmd, env);
         ProfStub::InjectionEvent::Instance().Stop();
         Task::execStatus = ExecStatus::STOPPED;
+        taskRes = ProfStub::InjectionEvent::Instance().CheckCollectionResults() && taskRes;
         if (!taskRes) {
             LogError("Get profiling data failed.");
         }

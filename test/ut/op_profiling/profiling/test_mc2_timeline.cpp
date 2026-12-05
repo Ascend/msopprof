@@ -124,14 +124,14 @@ TEST_F(Mc2TimelineParserTest, get_stream_id_and_task_id_when_bit13_set_expect_ex
     EXPECT_EQ(streamId, 5);
 }
 
-// 测试GetStreamIdAndTaskId，streamId第14位置位时低12位交换
+// 测试GetStreamIdAndTaskId，streamId第14位置位时低12位交换且streamId取低11位
 TEST_F(Mc2TimelineParserTest, get_stream_id_and_task_id_when_bit14_set_expect_low12_exchange)
 {
     uint32_t taskId = 0x5ABC;
     uint16_t streamId = 0x2003;
     GetStreamIdAndTaskId(taskId, streamId);
     EXPECT_EQ(taskId, (0x5ABC & 0xF000) | (0x2003 & 0x0FFF));
-    EXPECT_EQ(streamId, 0x5ABC & 0x0FFF);
+    EXPECT_EQ(streamId, (0x5ABC & 0x0FFF) % (1u << 11));
 }
 
 // 测试GetStreamIdAndTaskId，标志位均未置位时streamId取模、taskId保持不变

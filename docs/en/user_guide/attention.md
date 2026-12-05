@@ -11,6 +11,10 @@
 - Do not initiate more than one profile data collection task on the same device.
 - You are advised to collect profile data within 5 minutes and ensure that the set memory size is greater than 20 GB (for example, `docker run --memory=20g container_name`).
 - Ensure that the profile data is stored in the current user directory that does not contain soft links. Otherwise, security issues may occur.
+- Multi-stream collection constraints:
+  - Multi-stream scenarios with cross-stream dependencies (such as cross-stream event synchronization or wait dependencies) are not supported.
+  - Scenarios with excessively large GM memory usage are not supported; kernel replay requires backing up and restoring GM input data, which fails with an error when available memory is insufficient.
+  - `--aic-metrics=TimelineDetail` is not supported in full-network non-`aclgraph` multi-stream scenarios.
 
 ## File Permissions
 

@@ -229,21 +229,8 @@ const map<uint16_t, string> ACSQ_TASK_TYPE_MAP = {
 
 void GetStreamIdAndTaskId(uint32_t &taskId, uint16_t &streamId)
 {
-    // when the 13th bit of the stream id is set, the task id need to be exchanged.
-    // when the 14th bit of the stream id is set, the lower 12 bits of the stream id and task id need to be exchanged.
-    constexpr uint16_t offset = 11;
-    uint32_t hardwareTaskId = taskId;
-    uint16_t hardwareStreamId = streamId;
-    if ((hardwareStreamId & 0x1000) != 0) {
-        taskId = (hardwareTaskId & 0x1FFF) | (hardwareStreamId & 0xE000);
-        streamId = hardwareStreamId % (1 << offset);
-    } else if ((hardwareStreamId & 0x2000) != 0) {
-        taskId = (hardwareTaskId & 0xF000) | (hardwareStreamId & 0x0FFF);
-        streamId = hardwareTaskId & 0x0FFF;
-    } else {
-        taskId = hardwareTaskId;
-        streamId = hardwareStreamId % (1 << offset);
-    }
+    Profiling::DecodeStarsStreamAndTaskId(
+        ChipProductType::ASCEND910B_SERIES, streamId, static_cast<uint16_t>(taskId), streamId, taskId, false);
 }
 
 void MC2TimelineParser::GetAicpuDatas(vector<AicpuKfcProfCommTurn> &aicpuTurns,
@@ -292,7 +279,8 @@ void MC2TimelineParser::GetAicpuDatas(vector<AicpuKfcProfCommTurn> &aicpuTurns,
             if (info.groupName == 0) {
                 continue;
             }
-            GetStreamIdAndTaskId(info.taskId, info.streamId);
+            Profiling::DecodeStarsStreamAndTaskId(GetChipTypeSeries(), info.streamId,
+                static_cast<uint16_t>(info.taskId), info.streamId, info.taskId, IsStreamExpand());
             aicpuHcclTasks.push_back(info);
             beginIndex += static_cast<int>(hcclSize);
         }

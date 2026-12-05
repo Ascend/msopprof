@@ -16,6 +16,7 @@
 
 
 #include "op_prof_data_parse.h"
+#include <algorithm>
 #include <functional>
 #include <thread>
 #include <cmath>
@@ -36,13 +37,30 @@ void DataParse::SingleKernelOutputReorganize(const std::string &outputPath)
         std::function<void(const std::string&, const std::string&)> NewCallable =
            bind(&DataParse::RenameCsvFileAndModifyKernelData, std::placeholders::_1, std::placeholders::_2);
         CopyFolder(theOnlyKernelPath_, outputPath, outputPath, NewCallable);
-        uint32_t rollNum = 2;
-        RollbackPath(theOnlyKernelPath_, rollNum);
-        RemoveAll(theOnlyKernelPath_);
-    } else if (isTheOnlyDevice_ && !theOnlyDevicePath_.empty()) {
+        if (!theOnlyDevicePath_.empty()) {
+            RemoveAll(theOnlyDevicePath_);
+        } else {
+            uint32_t rollNum = 2;
+            RollbackPath(theOnlyKernelPath_, rollNum);
+            RemoveAll(theOnlyKernelPath_);
+        }
+        return;
+    }
+    std::function<void(const std::string &, const std::string &)> NewCallable =
+        bind(&DataParse::ModifyKernelData, std::placeholders::_1, std::placeholders::_2);
+    const bool isMultiStream = std::any_of(
+        deviceDirs_.begin(), deviceDirs_.end(), [](const DeviceDirInfo &info) { return info.streamPaths.size() > 1; });
+    if (!isMultiStream) {
+        for (const auto &info : deviceDirs_) {
+            if (info.streamPaths.size() == 1 && !info.hasDirectKernelDir) {
+                LogDebug("There's only one stream on device, path is %s", info.streamPaths[0].c_str());
+                CopyFolder(info.streamPaths[0], info.devicePath, outputPath, NewCallable);
+                RemoveAll(info.streamPaths[0]);
+            }
+        }
+    }
+    if (isTheOnlyDevice_ && !theOnlyDevicePath_.empty()) {
         LogDebug("There's only one device running, path is %s", theOnlyDevicePath_.c_str());
-        std::function<void(const std::string&, const std::string&)> NewCallable =
-           bind(&DataParse::ModifyKernelData, std::placeholders::_1, std::placeholders::_2);
         CopyFolder(theOnlyDevicePath_, outputPath, outputPath, NewCallable);
         RemoveAll(theOnlyDevicePath_);
     }
@@ -122,6 +140,7 @@ bool DataParse::ExecuteSummary(const std::string &outputPath) const
 
 bool DataParse::ParserDeviceIdDir(const std::string &dataPath)
 {
+    deviceDirs_.clear();
     std::vector<std::string> deviceIds;
     bool kernelNameFilterMiss = false;
     bool parseSuccess = true;
@@ -141,19 +160,46 @@ bool DataParse::ParserDeviceIdDir(const std::string &dataPath)
             if (!std::regex_match(deviceId, deviceIdPattern)) {
                 continue;
             }
-            std::vector<std::string> kernelNames;
+            std::vector<std::string> subEntries;
             DisposeTmp(deviceIdDir);
-            if (!GetFileNames(deviceIdDir, kernelNames)) {
+            if (!GetFileNames(deviceIdDir, subEntries)) {
                 continue;
             }
-            // kernel name dir
-            for (const auto &file : kernelNames) {
+            DeviceDirInfo deviceInfo;
+            deviceInfo.devicePath = deviceIdDir;
+            static const std::regex streamIdPattern("^stream[0-9]+$");
+            // stream id dir or kernel name dir
+            for (const auto &file : subEntries) {
                 std::string filePath = JoinPath({deviceIdDir, file});
                 if (!IsDir(filePath)) {
                     continue;
                 }
+                if (std::regex_match(file, streamIdPattern)) {
+                    // stream id dir: device<id>/stream<id>/<kernelName>
+                    std::vector<std::string> kernelNames;
+                    if (!GetFileNames(filePath, kernelNames)) {
+                        continue;
+                    }
+                    bool hasKernelDir = false;
+                    // kernel name dir
+                    for (const auto &kernelName : kernelNames) {
+                        std::string kernelPath = JoinPath({filePath, kernelName});
+                        if (!IsDir(kernelPath)) {
+                            continue;
+                        }
+                        hasKernelDir = true;
+                        ParseKernelFile(kernelPath, kernelName, deviceId);
+                    }
+                    if (hasKernelDir) {
+                        deviceInfo.streamPaths.push_back(filePath);
+                    }
+                    continue;
+                }
+                // kernel name dir (legacy/simulator without stream layer)
+                deviceInfo.hasDirectKernelDir = true;
                 ParseKernelFile(filePath, file, deviceId);
             }
+            deviceDirs_.push_back(std::move(deviceInfo));
             if (!theOnlyDevicePath_.empty()) {
                 isTheOnlyDevice_ = false;
             }

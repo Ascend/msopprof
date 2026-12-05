@@ -114,6 +114,7 @@ public:
     inline std::string GetRatedFreq() const { return ratedFreq_; }
     inline float GetDuration() const { return duration_; }
     inline bool GetHasSimt() const { return hasSimt_; }
+    inline bool IsStreamExpand() const { return handler_ != nullptr && handler_->IsStreamExpand(); }
     inline std::map<uint16_t, std::vector<float>> GetBlockDetail() const { return blockDetailMap_; }
     inline std::vector<std::string> GetAdvice() const { return advice_; }
 

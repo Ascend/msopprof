@@ -49,7 +49,10 @@ void InjectionEvent::Stop()
         listenThread_.join();
     }
     communication_.reset();
+    packetMap_.clear();
 }
+
+bool InjectionEvent::CheckCollectionResults() const { return deviceProcessManager_.CheckCollectionResults(); }
 
 std::string InjectionEvent::ProcessConfigDataEvent (const std::shared_ptr<Packet>& packPtr, size_t clientId) const
 {

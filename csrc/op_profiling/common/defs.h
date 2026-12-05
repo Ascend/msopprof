@@ -423,6 +423,32 @@ const std::map<unsigned short, GmType> GM_PRODUCT {
     {0, GmType::DEFAULT},
 };
 
+// --kernel-id 的单条筛选规则，对应 "[deviceId]:[streamId]:[kernelPattern]:[matchOrdinal]"。
+struct KernelIdSelector {
+    KernelIdSelector() = default;
+    KernelIdSelector(
+        uint32_t devId, uint32_t strmId, std::string name, uint64_t ord = 0, bool hasDev = true, bool hasStrm = true)
+        : deviceId(devId), streamId(strmId), kernelName(std::move(name)), ordinal(ord), hasDeviceId(hasDev),
+          hasStreamId(hasStrm) {}
+
+    bool Matches(uint32_t devId, uint32_t strmId, const std::string &name) const {
+        return (!hasDeviceId || deviceId == devId) && (!hasStreamId || streamId == strmId) &&
+            (kernelName.empty() || Utility::StringMatch(name, kernelName));
+    }
+
+    std::string Format() const {
+        return (hasDeviceId ? std::to_string(deviceId) : "") + ":" + (hasStreamId ? std::to_string(streamId) : "") +
+            ":" + kernelName + ":" + (ordinal != 0 ? std::to_string(ordinal) : "");
+    }
+
+    uint32_t deviceId{0};
+    uint32_t streamId{0};
+    std::string kernelName;
+    uint64_t ordinal{0}; // 0 表示不限次序；>= 1 表示仅采集第 N 次命中。
+    bool hasDeviceId{false};
+    bool hasStreamId{false};
+};
+
 struct ProfConfig {
     ProfConfig(std::string outputPath, std::string kernelName, uint16_t profMaxTimes, uint16_t profSkipTimes)
         :   outputPath_(std::move(outputPath)), kernelName_(std::move(kernelName)),
@@ -431,7 +457,8 @@ struct ProfConfig {
     std::string outputPath_;
     std::string kernelName_;
     uint16_t profMaxTimes_ {1};
-    uint16_t profSkipTimes_ {0};
+    uint16_t profSkipTimes_{0};
+    std::vector<KernelIdSelector> kernelIdSelectors_;
 };
 
 template<class TKey, class TValue>

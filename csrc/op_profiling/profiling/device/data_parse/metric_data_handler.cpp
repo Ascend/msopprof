@@ -120,6 +120,15 @@ const std::map<uint16_t, std::string> scalarPmuToIndex = {
 // 通过[起始内存类型,目的内存类型]确定此次record的类型
 using SrcToDstRecordMap = unordered_map<pair<MemType, MemType>, uint64_t, MemTypeHash>;
 
+void DataHandler::WarnIfAllFilteredByStream(std::size_t dropped, std::size_t kept, const char *source) const {
+    if (dropped == 0 || kept != 0) {
+        return;
+    }
+    LogWarn("All %zu %s records were dropped: none carried the sample stream id %d recorded in op_basic_info.txt, "
+            "so metrics of this sample will be empty.",
+        dropped, source, targetStreamId_);
+}
+
 void DataHandler::InitPlatformInfo()
 {
     if (!HalHelper::Instance().GetAicoreFreq(aicoreFreq_)) {
@@ -256,6 +265,17 @@ bool DataHandler::ParseBasicInfoFile(const string &filePath)
         }
         if (lineOpInfoList[0] == "Has Simt" && lineOpInfoList[1] == "1") {
             hasSimt_ = true;
+            continue;
+        }
+        if (lineOpInfoList[0] == "Stream Id") {
+            int32_t streamId = -1;
+            if (StringToNum(lineOpInfoList[1], streamId) && streamId >= 0) {
+                targetStreamId_ = streamId;
+            }
+            continue;
+        }
+        if (lineOpInfoList[0] == "Stream Expand") {
+            isStreamExpand_ = (lineOpInfoList[1] == "1");
             continue;
         }
         opInfoMap_[lineOpInfoList[0]] = lineOpInfoList[1];
@@ -553,9 +573,14 @@ void DataHandlerOf910B::ParseProfBin(const std::vector<char> &binData, const siz
                                      const ProfBinInfo &binInfo)
 {
     blockIdCoreIdPairVec_.clear();
+    std::size_t droppedByStream = 0;
     for (size_t i = 0; i + FFTS_LENGTH <= fileSize; i = i + FFTS_LENGTH) {
         vector<char> splitBinData{&binData[i], &binData[i] + FFTS_LENGTH};
-        FftsBlockBean fftsBlockBean(ChipProductType::ASCEND910B_SERIES, splitBinData);
+        FftsBlockBean fftsBlockBean(ChipProductType::ASCEND910B_SERIES, splitBinData, isStreamExpand_);
+        if (IsFilteredByStream(fftsBlockBean.GetStreamId())) {
+            ++droppedByStream;
+            continue;
+        }
         SplitBlockPmuData blockData = fftsBlockBean.GetBlockData(binInfo.aicEvents, binInfo.aivEvents);
         if (blockData.blockType == Common::OpType::CUBE) {
             isAic_ = true;
@@ -567,6 +592,7 @@ void DataHandlerOf910B::ParseProfBin(const std::vector<char> &binData, const siz
         // 记录最后一次重放的blockId和CoreId
         blockIdCoreIdPairVec_.push_back({blockData.blockId, blockData.coreId});
     }
+    WarnIfAllFilteredByStream(droppedByStream, blockIdCoreIdPairVec_.size(), "DeviceProf PMU");
 }
 
 void DataHandlerOf910B::ReadAndParseL2CacheBin(const std::string &outputPath, const Common::ProfMetricsAbilityConfig &metrics)
@@ -622,13 +648,20 @@ void DataHandlerOf910B::ParseDurationBin(const std::string &outputPath, const st
                                          const size_t &fileSize, uint64_t &startTime, uint64_t &endTime)
 {
     uint64_t aicpuStartTime = UINT64_MAX;
+    std::size_t droppedByStream = 0;
+    std::size_t keptByStream = 0;
     for (size_t i = 0; i + ACSQ_LENGTH <= fileSize; i = i + ACSQ_LENGTH) { // 这里的start和end存的是aicore的起止时间
         vector<char> splitBinData{&binData[i], &binData[i] + ACSQ_LENGTH};
-        AcsqBean acsqBean(ChipProductType::ASCEND910B_SERIES, splitBinData);
+        AcsqBean acsqBean(ChipProductType::ASCEND910B_SERIES, splitBinData, isStreamExpand_);
         uint16_t taskType = acsqBean.GetTaskType();
         Common::TimeType timeType = acsqBean.GetTimeType();
         uint16_t streamId = acsqBean.GetStreamId();
-        uint16_t taskId = acsqBean.GetTaskId();
+        uint16_t taskId = static_cast<uint16_t>(acsqBean.GetTaskId());
+        if (IsFilteredByStream(streamId)) {
+            ++droppedByStream;
+            continue;
+        }
+        ++keptByStream;
         uint64_t systemTime = acsqBean.GetSystemTime();
         // AI_CORE type = 0, save last group time
         if (taskType == 0) {
@@ -662,6 +695,7 @@ void DataHandlerOf910B::ParseDurationBin(const std::string &outputPath, const st
             aicpuStartTime = systemTime;
         }
     }
+    WarnIfAllFilteredByStream(droppedByStream, keptByStream, "duration");
     minTimeCyc_ = startTime;
     minMc2TimeCyc_ = min(aicpuStartTime, startTime);
     minLcclTimeCyc_ = startTime;
@@ -1035,10 +1069,15 @@ void DataHandlerOf91095::ParseProfBin(const std::vector<char> &binData, const si
     const ProfBinInfo &binInfo)
 {
     blockIdCoreIdPairVec_.clear();
+    std::size_t droppedByStream = 0;
     for (size_t i = 0; i + FFTS_LENGTH <= fileSize; i = i + FFTS_LENGTH) {
         vector<char> splitBinData{&binData[i], &binData[i] + FFTS_LENGTH};
         FftsBlockBean fftsBlockBean(ChipProductType::ASCEND950_SERIES, splitBinData);
         if (fftsBlockBean.GetFuncType() != FUNC_TYPE_BLOCK_PMU) {
+            continue;
+        }
+        if (IsFilteredByStream(fftsBlockBean.GetStreamId())) {
+            ++droppedByStream;
             continue;
         }
         SplitBlockPmuData blockData = fftsBlockBean.GetBlockData(binInfo.aicEvents, binInfo.aivEvents);
@@ -1052,15 +1091,23 @@ void DataHandlerOf91095::ParseProfBin(const std::vector<char> &binData, const si
         // 记录最后一次重放的blockId和CoreId
         blockIdCoreIdPairVec_.push_back({blockData.blockId, blockData.coreId});
     }
+    WarnIfAllFilteredByStream(droppedByStream, blockIdCoreIdPairVec_.size(), "DeviceProf PMU");
 }
 
 void DataHandlerOf91095::ParseDurationBin(const std::string &outputPath, const std::vector<char> &binData,
     const size_t &fileSize, uint64_t &startTime, uint64_t &endTime)
 {
+    std::size_t droppedByStream = 0;
+    std::size_t keptByStream = 0;
     for (size_t i = 0; i + ACSQ_LENGTH_A5 <= fileSize;
          i = i + ACSQ_LENGTH_A5) { // 这里的start和end存的是aicore的起止时间
         vector<char> splitBinData{&binData[i], &binData[i] + ACSQ_LENGTH_A5};
         AcsqBean acsqBean(ChipProductType::ASCEND950_SERIES, splitBinData);
+        if (IsFilteredByStream(acsqBean.GetStreamId())) {
+            ++droppedByStream;
+            continue;
+        }
+        ++keptByStream;
         SqeType taskType = static_cast<SqeType>(acsqBean.GetTaskType());
         Common::TimeType timeType = acsqBean.GetTimeType();
         uint64_t systemTime = acsqBean.GetSystemTime();
@@ -1072,6 +1119,7 @@ void DataHandlerOf91095::ParseDurationBin(const std::string &outputPath, const s
             }
         }
     }
+    WarnIfAllFilteredByStream(droppedByStream, keptByStream, "duration");
 }
 
 string DataHandlerOf91095::GetOpType()

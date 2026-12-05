@@ -28,12 +28,16 @@
 using namespace Utility;
 
 namespace Profiling {
-OpDeviceProf::OpDeviceProf(const Common::ProfArgs &profArgs): OpProf(profArgs),
-    chipType_(Common::HalHelper::Instance().GetPlatformType()), replayMode_(Common::ReplayModeMap.at(profArgs.argReplayMode)),
-    coreId_(profArgs.argCoreId), instrTimelinePipe_(profArgs.argInstrTimelinePipe)
-{
+OpDeviceProf::OpDeviceProf(const Common::ProfArgs &profArgs)
+    : OpProf(profArgs), chipType_(Common::HalHelper::Instance().GetPlatformType()),
+      replayMode_(Common::ReplayModeMap.at(profArgs.argReplayMode)), coreId_(profArgs.argCoreId),
+      instrTimelinePipe_(profArgs.argInstrTimelinePipe) {
     pmuEventsId_.LoadPmuVec(profArgs.argAicMetrics, chipType_, profArgs.argReplayMode);
     StringToNum<uint16_t>(profArgs.argWarmUp, warmUp_);
+    if (!profArgs.argKernelId.empty()) {
+        Common::ParseKernelIdSelectors(profArgs.argKernelId, kernelIdSelectors_);
+        kernelName_.clear();
+    }
 }
 
 Profiling::TaskPtr OpDeviceProf::GetTask()
@@ -53,6 +57,6 @@ Profiling::TaskPtr OpDeviceProf::GetTask()
 
 std::unique_ptr<DataParse> OpDeviceProf::GetDataParser()
 {
-    return MakeUnique<DeviceDataParse>(chipType_, pmuEventsId_, aicMetrics_, kernelName_);
+    return MakeUnique<DeviceDataParse>(chipType_, pmuEventsId_, aicMetrics_, kernelName_, !kernelIdSelectors_.empty());
 }
 }

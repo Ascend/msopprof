@@ -20,31 +20,57 @@
 using namespace std;
 namespace Profiling {
 
-void GetStreamAndTaskId(uint16_t &streamId, uint16_t &taskId)
-{
-    // when the 13th bit of the stream id is set, the task id need to be exchanged.
-    // when the 14th bit of the stream id is set, the lower 12 bits of the stream id and task id need to be exchanged.
-    uint16_t hardwareStreamId = streamId;
-    uint16_t hardwareTaskId = taskId;
-    constexpr uint16_t streamIdOffset = 11;
-    if ((hardwareStreamId & 0x1000) != 0) {
-        taskId = (hardwareTaskId & 0x1FFF) | (hardwareStreamId & 0xE000);
-        streamId = hardwareStreamId % (1 << streamIdOffset);
-    } else if ((hardwareStreamId & 0x2000) != 0) {
-        taskId = (hardwareTaskId & 0xF000) | (hardwareStreamId & 0x0FFF);
-        streamId = hardwareTaskId & 0x0FFF;
+void DecodeStarsStreamAndTaskId(ChipProductType chip, uint16_t rawStreamId, uint16_t rawTaskId, uint16_t &streamId,
+    uint32_t &taskId, bool streamExpand, uint16_t sqeType) {
+    // A5 / Chip V6：参考 msprof Chip6PmuParseItem / AcsqLogParseItem_V6 / set_unique_task_id，
+    // 硬件 PMU/ACSQ 记录无 streamId 字段（置 INVALID_STREAM_ID），原 streamId(低16位) 与 taskId(高16位) 合并为 32 位唯一 taskId。
+    if (IsChipSeriesTypeValid(chip, ChipProductType::ASCEND950_SERIES)) {
+        constexpr uint32_t taskHighShift = 16;
+        streamId = INVALID_STREAM_ID;
+        taskId = (static_cast<uint32_t>(rawTaskId) << taskHighShift) | static_cast<uint32_t>(rawStreamId);
+        return;
+    }
+
+    // A2 / A3（STARS V4）：严格对齐 msprof StarsCommon::GetStreamId / GetTaskId
+    constexpr uint16_t streamLowMod = 1u << 11;
+    constexpr uint16_t streamBit12Mask = 0x1000;
+    constexpr uint16_t streamBit13Mask = 0x2000;
+    constexpr uint16_t streamBit15Mask = 0x8000;
+    constexpr uint16_t taskLowMask = 0x1FFF;
+    constexpr uint16_t streamHighMask = 0xE000;
+    constexpr uint16_t commonLowMask = 0x0FFF;
+    constexpr uint16_t commonHighMask = 0xF000;
+    constexpr uint16_t expandingLowMask = 0x7FFF;
+
+    if (streamExpand) {
+        const bool isNoSwapSqe = (sqeType == PLACE_HOLDER_SQE || sqeType == EVENT_RECORD_SQE);
+        if (isNoSwapSqe || (rawStreamId & streamBit15Mask) == 0) {
+            streamId = rawStreamId & expandingLowMask;
+            taskId = rawTaskId;
+        } else {
+            streamId = rawTaskId & expandingLowMask;
+            taskId = (rawTaskId & streamBit15Mask) | (rawStreamId & expandingLowMask);
+        }
+        return;
+    }
+
+    if ((rawStreamId & streamBit12Mask) != 0) {
+        taskId = (rawTaskId & taskLowMask) | (rawStreamId & streamHighMask);
+        streamId = rawStreamId % streamLowMod;
+    } else if ((rawStreamId & streamBit13Mask) != 0) {
+        taskId = (rawTaskId & commonHighMask) | (rawStreamId & commonLowMask);
+        streamId = (rawTaskId & commonLowMask) % streamLowMod;
     } else {
-        taskId = hardwareTaskId;
-        streamId = hardwareStreamId % (1 << streamIdOffset);
+        taskId = rawTaskId;
+        streamId = rawStreamId % streamLowMod;
     }
 }
 
-FftsBlockBean::FftsBlockBean(const ChipProductType &chip, const vector<char> &bin)
-{
+FftsBlockBean::FftsBlockBean(const ChipProductType &chip, const vector<char> &bin, bool streamExpand) {
     if (IsChipSeriesTypeValid(chip, ChipProductType::ASCEND950_SERIES)) {
         InitA5(bin);
     } else {
-        InitA2(bin);
+        InitA2(chip, bin, streamExpand);
     }
 }
 
@@ -74,9 +100,8 @@ void FftsBlockBean::InitA5(const vector<char> &bin)
     fftsBlockData_.coreId = (fftsConstructA5_.shortNums2[typeIndex] >> coreIdOffset) & coreIdAndOperation;
     fftsBlockData_.coreType = fftsConstructA5_.shortNums2[typeIndex] & coreTypeAndOperation;
     fftsBlockData_.totalCycles = fftsConstructA5_.longlongNums1[totalCyclesIndex];
-    fftsBlockData_.streamId = fftsConstructA5_.shortNums1[streamIdIndex];
-    fftsBlockData_.taskId = fftsConstructA5_.shortNums1[taskIdIndex];
-    GetStreamAndTaskId(fftsBlockData_.streamId, fftsBlockData_.taskId);
+    DecodeStarsStreamAndTaskId(ChipProductType::ASCEND950_SERIES, fftsConstructA5_.shortNums1[streamIdIndex],
+        fftsConstructA5_.shortNums1[taskIdIndex], fftsBlockData_.streamId, fftsBlockData_.taskId);
     for (uint16_t i = pmuBeginIndex; i < pmuBeginIndex + pmuTotalNum; i++) {
         fftsBlockData_.pmuValues.emplace_back(fftsConstructA5_.longlongNums2[i]);
     }
@@ -84,8 +109,7 @@ void FftsBlockBean::InitA5(const vector<char> &bin)
     fftsBlockData_.endSystemTime = fftsConstructA5_.longlongNums2[endTimeIndex];
 }
 
-void FftsBlockBean::InitA2(const vector<char> &bin)
-{
+void FftsBlockBean::InitA2(const ChipProductType &chip, const vector<char> &bin, bool streamExpand) {
     if (memcpy_s(&fftsConstruct_, sizeof(fftsConstruct_), &bin[0], bin.size()) != EOK) {
         return;
     }
@@ -106,9 +130,8 @@ void FftsBlockBean::InitA2(const vector<char> &bin)
     fftsBlockData_.subBlockId = fftsConstruct_.shortNums3[subBlockIdIndex];
     fftsBlockData_.coreId = (fftsConstruct_.shortNums2[typeIndex] >> coreIdOffset) & coreIdAndOperation;
     fftsBlockData_.coreType = fftsConstruct_.shortNums2[typeIndex] & coreTypeAndOperation;
-    fftsBlockData_.streamId = fftsConstruct_.shortNums1[streamIdIndex];
-    fftsBlockData_.taskId = fftsConstruct_.shortNums1[taskIdIndex];
-    GetStreamAndTaskId(fftsBlockData_.streamId, fftsBlockData_.taskId);
+    DecodeStarsStreamAndTaskId(chip, fftsConstruct_.shortNums1[streamIdIndex], fftsConstruct_.shortNums1[taskIdIndex],
+        fftsBlockData_.streamId, fftsBlockData_.taskId, streamExpand);
     fftsBlockData_.totalCycles = fftsConstruct_.longlongNums2[totalCyclesIndex];
     for (uint16_t i = pmuBeginIndex; i < pmuBeginIndex + pmuTotalNum; i++) {
         fftsBlockData_.pmuValues.emplace_back(fftsConstruct_.longlongNums2[i]);
@@ -145,8 +168,7 @@ Common::TimeType CommonGetTimeType(uint16_t funcType)
     return Common::TimeType::OTHERS;
 }
 
-AcsqBean::AcsqBean(const ChipProductType &chip, const vector<char> &bin)
-{
+AcsqBean::AcsqBean(const ChipProductType &chip, const vector<char> &bin, bool streamExpand) {
     constexpr uint16_t typeIndex = 0;
     constexpr uint16_t streamIdIndex = 2;
     constexpr uint16_t taskIdIndex = 3;
@@ -160,9 +182,9 @@ AcsqBean::AcsqBean(const ChipProductType &chip, const vector<char> &bin)
         acsqData_.taskType = acsqA5Construct_.shortNums1[typeIndex] >> taskTypeOffset;
         acsqData_.funcType = acsqA5Construct_.shortNums1[typeIndex] & funcTypeAndOperation;
         acsqData_.systemTime = acsqA5Construct_.longlongNums[systemTimeIndex];
-        acsqData_.streamId = acsqA5Construct_.shortNums1[streamIdIndex];
-        acsqData_.taskId = acsqA5Construct_.shortNums1[taskIdIndex];
-        GetStreamAndTaskId(acsqData_.streamId, acsqData_.taskId);
+        DecodeStarsStreamAndTaskId(chip, acsqA5Construct_.shortNums1[streamIdIndex],
+            acsqA5Construct_.shortNums1[taskIdIndex], acsqData_.streamId, acsqData_.taskId, streamExpand,
+            acsqData_.taskType);
     } else {
         if (memcpy_s(&acsqConstruct_, sizeof(acsqConstruct_), &bin[0], bin.size()) != EOK) {
             return;
@@ -170,9 +192,9 @@ AcsqBean::AcsqBean(const ChipProductType &chip, const vector<char> &bin)
         acsqData_.taskType = acsqConstruct_.shortNums1[typeIndex] >> taskTypeOffset;
         acsqData_.funcType = acsqConstruct_.shortNums1[typeIndex] & funcTypeAndOperation;
         acsqData_.systemTime = acsqConstruct_.longlongNums[systemTimeIndex];
-        acsqData_.streamId = acsqConstruct_.shortNums1[streamIdIndex];
-        acsqData_.taskId = acsqConstruct_.shortNums1[taskIdIndex];
-        GetStreamAndTaskId(acsqData_.streamId, acsqData_.taskId);
+        DecodeStarsStreamAndTaskId(chip, acsqConstruct_.shortNums1[streamIdIndex],
+            acsqConstruct_.shortNums1[taskIdIndex], acsqData_.streamId, acsqData_.taskId, streamExpand,
+            acsqData_.taskType);
     }
 }
 
@@ -191,10 +213,7 @@ uint16_t AcsqBean::GetStreamId() const
     return acsqData_.streamId;
 }
 
-uint16_t AcsqBean::GetTaskId() const
-{
-    return acsqData_.taskId;
-}
+uint32_t AcsqBean::GetTaskId() const { return acsqData_.taskId; }
 
 uint64_t AcsqBean::GetSystemTime() const
 {

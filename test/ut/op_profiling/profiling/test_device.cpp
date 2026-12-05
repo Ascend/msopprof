@@ -1236,6 +1236,70 @@ TEST(DeviceDataParse, bean_test)
     ASSERT_EQ(aiCoreInfo.pmuEventValueMap.at(1), 1001);
 }
 
+TEST(DeviceDataParse, bean_decodes_stars_stream_and_task_for_a2_a3_a5) {
+    auto makeRec = [](size_t len, uint16_t hwStream, uint16_t hwTask, uint16_t taskType = 0) {
+        std::vector<char> bin(len, 0);
+        uint16_t header = static_cast<uint16_t>(taskType << 10);
+        std::memcpy(bin.data(), &header, sizeof(header));
+        std::memcpy(bin.data() + 4, &hwStream, sizeof(hwStream));
+        std::memcpy(bin.data() + 6, &hwTask, sizeof(hwTask));
+        return bin;
+    };
+    // A2 / A3 扩展模式（streamExpand=true）与非扩展模式（streamExpand=false）
+    for (auto series : {ChipProductType::ASCEND910B_SERIES, ChipProductType::ASCEND910_93_SERIES}) {
+        FftsBlockBean ffts1(series, makeRec(FFTS_LENGTH, 0x800e, 47), true);
+        EXPECT_EQ(ffts1.GetStreamId(), 47U);
+        EXPECT_EQ(ffts1.GetTaskId(), 14U);
+        FftsBlockBean ffts2(series, makeRec(FFTS_LENGTH, 0x953c, 47), true);
+        EXPECT_EQ(ffts2.GetStreamId(), 47U);
+        EXPECT_EQ(ffts2.GetTaskId(), 0x153cU);
+        FftsBlockBean highStream(series, makeRec(FFTS_LENGTH, 0x1100, 2131), true);
+        EXPECT_EQ(highStream.GetStreamId(), 0x1100U);
+        EXPECT_EQ(highStream.GetTaskId(), 2131U);
+        AcsqBean acsq(series, makeRec(ACSQ_LENGTH, 0x8032, 47), true);
+        EXPECT_EQ(acsq.GetStreamId(), 47U);
+        EXPECT_EQ(acsq.GetTaskId(), 50U);
+        AcsqBean placeholder(series, makeRec(ACSQ_LENGTH, 0x8032, 47, PLACE_HOLDER_SQE), true);
+        EXPECT_EQ(placeholder.GetStreamId(), 50U);
+        EXPECT_EQ(placeholder.GetTaskId(), 47U);
+        // 非扩展模式：bit12(含 bit15 置位的 0x9005)、bit13、普通格式
+        FftsBlockBean bit12(series, makeRec(FFTS_LENGTH, 0x9005, 0xABCD), false);
+        EXPECT_EQ(bit12.GetStreamId(), 5U);
+        EXPECT_EQ(bit12.GetTaskId(), (0xABCDU & 0x1FFFU) | (0x9005U & 0xE000U));
+        FftsBlockBean bit13(series, makeRec(FFTS_LENGTH, 0x2015, 0x082f), false);
+        EXPECT_EQ(bit13.GetStreamId(), 47U);
+        EXPECT_EQ(bit13.GetTaskId(), 0x0015U);
+    }
+    // A5 / Chip V6：无 streamId（INVALID_STREAM_ID），bytes 4..7 合并为 32 位唯一 taskId，且不被流号过滤误丢弃
+    FftsBlockBean a5Ffts(ChipProductType::ASCEND950_SERIES, makeRec(FFTS_LENGTH, 0x800e, 0x002f));
+    EXPECT_EQ(a5Ffts.GetStreamId(), INVALID_STREAM_ID);
+    EXPECT_EQ(a5Ffts.GetTaskId(), 0x002f800eU);
+    AcsqBean a5Acsq(ChipProductType::ASCEND950_SERIES, makeRec(ACSQ_LENGTH_A5, 0x8032, 0x002f));
+    EXPECT_EQ(a5Acsq.GetStreamId(), INVALID_STREAM_ID);
+    EXPECT_EQ(a5Acsq.GetTaskId(), 0x002f8032U);
+    DataHandlerOf91095 a5Handler;
+    a5Handler.targetStreamId_ = 47;
+    EXPECT_FALSE(a5Handler.IsFilteredByStream(a5Ffts.GetStreamId()));
+
+    // op_basic_info.txt 的 Stream Expand=1/0 精确控制 IsStreamExpand()（未写默认 false，与 msprof 一致）
+    const std::string dir = "test/ut/resources/op_profiling/stream_expand_parse_ut";
+    RemoveAll(dir);
+    ASSERT_TRUE(MkdirRecusively(dir));
+    auto parseExpand = [&](const std::string &content) {
+        const std::string infoPath = JoinPath({dir, "op_basic_info.txt"});
+        std::ofstream out(infoPath, std::ios::out | std::ios::trunc);
+        out << content;
+        out.close();
+        DataHandlerOf910B h;
+        h.ParseBasicInfoFile(infoPath);
+        return h.IsStreamExpand();
+    };
+    EXPECT_TRUE(parseExpand("Stream Id=47\nStream Expand=1\n"));
+    EXPECT_FALSE(parseExpand("Stream Id=47\nStream Expand=0\n"));
+    EXPECT_FALSE(parseExpand("Stream Id=47\n"));
+    RemoveAll(dir);
+}
+
 TEST(DeviceDataParse, pmu_calculate_test)
 {
     map<uint16_t, uint64_t> pmuEventValueMap = {
@@ -1546,9 +1610,87 @@ TEST(DeviceDataParse, packet_handler_accepts_pure_overflow_packet)
     dbiDataHeader.endFlag = 0;
     dbiParser.PacketHandler(0, Communication::Serialize(dbiDataHeader));
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].overflow, overflow);
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].receivedPacket, 1U);
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].processedPacket, 1U);
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].processedRecord, 0U);
+}
+
+TEST(DeviceDataParse, parse_packet_isolates_samples_by_sample_id) {
+    const std::string root = "test/ut/resources/op_profiling/dbi_sample_isolation";
+    const std::string dumpA = JoinPath({root, "sample_a"});
+    const std::string dumpB = JoinPath({root, "sample_b"});
+    ASSERT_TRUE(MkdirRecusively(dumpA));
+    ASSERT_TRUE(MkdirRecusively(dumpB));
+    {
+        DBIParser dbiParser("");
+        RecordHeader recHdr{};
+        recHdr.recordType = RecordType::LOAD_2D;
+        Load2DRecord recA{};
+        recA.pc = 0x100;
+        recA.repeat = 1;
+        recA.srcMemType = MemType::GM;
+        recA.dstMemType = MemType::L1;
+        Load2DRecord recB = recA;
+        recB.pc = 0x200;
+        std::string bytesA = Communication::Serialize(recHdr) + Communication::Serialize(recA);
+        std::string bytesB = Communication::Serialize(recHdr) + Communication::Serialize(recB);
+
+        DBIDataHeader dataA{1, bytesA.size(), 0, 0, 0, 101};
+        DBIDataHeader dataB{1, bytesB.size(), 0, 0, 0, 102};
+        DBIDataHeader endA{0, dumpA.size(), 0, 0, 1, 101};
+        DBIDataHeader endB{0, dumpB.size(), 0, 0, 1, 102};
+
+        // 同一 clientId(0) 下两个样本的数据包交错到达，仍按 sampleId 独立落盘
+        dbiParser.ParsePacket(0, Communication::Serialize(dataA) + bytesA);
+        dbiParser.ParsePacket(0, Communication::Serialize(dataB) + bytesB);
+        dbiParser.ParsePacket(0, Communication::Serialize(endA) + dumpA);
+        dbiParser.ParsePacket(0, Communication::Serialize(endB) + dumpB);
+        dbiParser.WaitParseTask();
+    }
+    const std::string binA = JoinPath({dumpA, Common::MEMORY_CHART_BIN});
+    const std::string binB = JoinPath({dumpB, Common::MEMORY_CHART_BIN});
+    ASSERT_TRUE(IsExist(binA));
+    ASSERT_TRUE(IsExist(binB));
+    std::vector<char> rawA;
+    std::vector<char> rawB;
+    ASSERT_TRUE(ReadBinaryFile(binA, rawA));
+    ASSERT_TRUE(ReadBinaryFile(binB, rawB));
+    ASSERT_EQ(rawA.size(), sizeof(Common::MemRecord));
+    ASSERT_EQ(rawB.size(), sizeof(Common::MemRecord));
+    Common::MemRecord outA{};
+    Common::MemRecord outB{};
+    std::memcpy(&outA, rawA.data(), sizeof(outA));
+    std::memcpy(&outB, rawB.data(), sizeof(outB));
+    EXPECT_EQ(outA.pc, 0x100U);
+    EXPECT_EQ(outB.pc, 0x200U);
+    RemoveAll(root);
+}
+
+TEST(DeviceDataParse, OutputReorganizeByDeviceAndStream) {
+    GlobalMockObject::verify();
+    MOCKER(&DeviceDataParse::ParseExactKernelData).stubs().will(returnValue(true));
+    const std::string baseRoot = "test/ut/resources/op_profiling/selected_multistream";
+    RemoveAll(baseRoot);
+    auto run = [&](const std::string &name, const std::vector<std::string> &relDumps) {
+        const std::string root = JoinPath({baseRoot, name});
+        for (const auto &rel : relDumps) {
+            EXPECT_TRUE(MkdirRecusively(JoinPath({root, rel})));
+        }
+        DeviceDataParse parser(ChipType::ASCEND910B, PmuEventsId{}, ProfMetricsAbilityConfig{});
+        EXPECT_TRUE(parser.Execute(root));
+        parser.SingleKernelOutputReorganize(root);
+        return root;
+    };
+    // 单卡单流：去 device 和 stream
+    auto r1 = run("s1d1", {"device0/stream14/add/0/dump", "device0/stream14/mul/0/dump"});
+    EXPECT_TRUE(IsExist(JoinPath({r1, "add/0/dump"})) && !IsExist(JoinPath({r1, "device0"})));
+    // 单卡多流：去 device，保留 stream
+    auto r2 = run("s2d1", {"device0/stream14/add/0/dump", "device0/stream15/add/0/dump"});
+    EXPECT_TRUE(IsExist(JoinPath({r2, "stream14/add/0/dump"})) && IsExist(JoinPath({r2, "stream15/add/0/dump"})));
+    // 多卡单流：保留 device，去 stream
+    auto r3 = run("s1d2", {"device0/stream14/add/0/dump", "device1/stream21/add/0/dump"});
+    EXPECT_TRUE(IsExist(JoinPath({r3, "device0/add/0/dump"})) && !IsExist(JoinPath({r3, "device0/stream14"})));
+    RemoveAll(baseRoot);
+    GlobalMockObject::verify();
 }
 
 /**

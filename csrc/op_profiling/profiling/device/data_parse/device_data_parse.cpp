@@ -40,8 +40,9 @@ using namespace std;
 
 namespace Profiling {
 DeviceDataParse::DeviceDataParse(Common::ChipType chipType, PmuEventsId pmuEventsId, ProfMetricsAbilityConfig metrics,
-    const std::string &kernelNameFilter)
-    : DataParse(std::move(metrics), kernelNameFilter), chipType_(chipType), pmuEventsId_(pmuEventsId) {
+    const std::string &kernelNameFilter, bool hasKernelId)
+    : DataParse(std::move(metrics), kernelNameFilter), chipType_(chipType), pmuEventsId_(pmuEventsId),
+      hasKernelId_(hasKernelId) {
     // register different profiling data handler
     chipInfoMap_ = {{ChipType::ASCEND950, {MetricHeaderForA5, Common::AIC_EVENTS_FOR_A5,
                         Common::AIV_EVENTS_FOR_A5}},
@@ -248,7 +249,7 @@ void DeviceDataParse::ParseKernelFile(const string &kernelDir, const string &ker
     }
     sort(fileNames.begin(), fileNames.end());
 
-    regex pattern("[0-9]{1,3}");
+    static const regex pattern("[0-9]{1,4}");
     auto subFilesChecker = std::bind(&DeviceDataParse::CheckKernelFiles, this, std::placeholders::_1,
                                      std::placeholders::_2, std::placeholders::_3);
     CopyDfxRegionFiles(kernelDir, fileNames, pattern);
@@ -263,15 +264,14 @@ void DeviceDataParse::ParseKernelFile(const string &kernelDir, const string &ker
             continue;
         }
 
+        ++totalKernelNum_;
         kernelParseTasks_.push_back({orderDir, kernelName, deviceId});
-
         if (!theOnlyKernelPath_.empty()) {
             isTheOnlyKernel_ = false;
         }
         if (isTheOnlyKernel_) {
             theOnlyKernelPath_ = orderDir;
         }
-        totalKernelNum_++;
     }
 }
 
@@ -396,13 +396,16 @@ bool DeviceDataParse::Execute(std::string dataPath)
     }
     std::string tmpPath = JoinPath({dataPath, "tmp_dump"});
     ParseTmpDump(tmpPath);
-    if (!ParserDeviceIdDir(dataPath)) {
+    if (!ParserDeviceIdDir(dataPath) && !(IsDir(dataPath) && hasKernelId_)) {
         return false;
     }
     ParseKernelTasks();
     bool summarySaved = SaveSummary(dataPath);
     if (IsExist(tmpPath) && (Utility::Log::GetLog().GetLogLv() > Utility::LogLv::DEBUG)) {
         RemoveAll(tmpPath);
+    }
+    if (hasKernelId_ && totalKernelNum_ == 0) {
+        return summarySaved;
     }
     return ExecuteSummary(dataPath) && summarySaved;
 }
@@ -831,8 +834,32 @@ void DeviceDataParse::GetRangeFreq(const string &path, vector<string> &freqs) co
     file.close();
 }
 
-void DeviceDataParse::GetRangeKernelDurBin(const string &path)
-{
+namespace {
+bool IsRangeStreamExpand(const vector<string> &outputVec) {
+    for (const auto &output : outputVec) {
+        if (output == "-1") {
+            continue;
+        }
+        ifstream infoFile(JoinPath({output, "op_basic_info.txt"}));
+        if (!infoFile.is_open()) {
+            continue;
+        }
+        string line;
+        while (getline(infoFile, line)) {
+            if (line == "Stream Expand=1") {
+                return true;
+            }
+            if (line == "Stream Expand=0") {
+                return false;
+            }
+        }
+        break;
+    }
+    return false;
+}
+} // namespace
+
+void DeviceDataParse::GetRangeKernelDurBin(const string &path, bool streamExpand) {
     uint16_t acsqLength = ACSQ_LENGTH;
     if (chipProductType_ == ChipProductType::ASCEND950_SERIES) {
         acsqLength = ACSQ_LENGTH_A5;
@@ -846,16 +873,16 @@ void DeviceDataParse::GetRangeKernelDurBin(const string &path)
     }
     for (size_t i = 0; i < fileSize; i = i + acsqLength) {
         vector<char> splitBinData{&binData[i], &binData[i] + acsqLength};
-        AcsqBean acsqBean(chipProductType_, splitBinData);
+        AcsqBean acsqBean(chipProductType_, splitBinData, streamExpand);
         uint16_t streamId = acsqBean.GetStreamId();
-        uint16_t taskId = acsqBean.GetTaskId();
+        uint32_t taskId = acsqBean.GetTaskId();
         rangeReplayDurBinMap_[{streamId, taskId}].insert(rangeReplayDurBinMap_[{streamId, taskId}].end(),
                                                          splitBinData.begin(), splitBinData.end());
     }
 }
 
 void DeviceDataParse::GenerateRangeKernelBin(const vector<string> &outputVec, const vector<char> &profBinData,
-    const pair<uint16_t, uint16_t> &streamAndTaskId, const std::string &path, int round, size_t kernelIndex) {
+    const pair<uint16_t, uint32_t> &streamAndTaskId, const std::string &path, int round, size_t kernelIndex) {
     if (kernelIndex > outputVec.size() - 1) {
         LogWarn("Cannot find output path, replay count is %d, kernel index is %d.", round, kernelIndex);
         return;
@@ -882,8 +909,8 @@ void DeviceDataParse::GenerateRangeKernelBin(const vector<string> &outputVec, co
     rangeReplayDurBinMap_.erase(streamAndTaskId);
 }
 
-void DeviceDataParse::ParseRangeKernelProfBin(const string &path, const vector<string> &outputVec, int round)
-{
+void DeviceDataParse::ParseRangeKernelProfBin(
+    const string &path, const vector<string> &outputVec, int round, bool streamExpand) {
     string fileName = "DeviceProf" + to_string(round) + ".bin";
     string binFilePath = JoinPath({path, fileName});
     size_t fileSize = GetFileSize(binFilePath);
@@ -893,29 +920,31 @@ void DeviceDataParse::ParseRangeKernelProfBin(const string &path, const vector<s
         return;
     }
     vector<char> profBinData;
-    int32_t currentTaskId = -1;
+    int64_t currentTaskId = -1;
     int32_t currentStreamId = -1;
     int kernelIndex = -1;
     for (size_t i = 0; i < fileSize; i = i + FFTS_LENGTH) {
         vector<char> splitBinData{&binData[i], &binData[i] + FFTS_LENGTH};
-        FftsBlockBean fftsBlockBean(chipProductType_, splitBinData);
-        uint16_t taskId = fftsBlockBean.GetTaskId();
+        FftsBlockBean fftsBlockBean(chipProductType_, splitBinData, streamExpand);
+        uint32_t taskId = fftsBlockBean.GetTaskId();
         uint16_t streamId = fftsBlockBean.GetStreamId();
-        if (currentTaskId != taskId || currentStreamId != streamId) {
+        if (currentTaskId != static_cast<int64_t>(taskId) || currentStreamId != static_cast<int32_t>(streamId)) {
             if (currentTaskId != -1 && currentStreamId != -1) {
-                GenerateRangeKernelBin(outputVec, profBinData, {static_cast<uint16_t>(currentStreamId), static_cast<uint16_t>(currentTaskId)}, path,
-                                       round, static_cast<size_t>(kernelIndex));
+                GenerateRangeKernelBin(outputVec, profBinData,
+                    {static_cast<uint16_t>(currentStreamId), static_cast<uint32_t>(currentTaskId)}, path, round,
+                    static_cast<size_t>(kernelIndex));
                 profBinData = {};
             }
-            currentTaskId = taskId;
-            currentStreamId = streamId;
+            currentTaskId = static_cast<int64_t>(taskId);
+            currentStreamId = static_cast<int32_t>(streamId);
             kernelIndex += 1;
         }
         profBinData.insert(profBinData.end(), splitBinData.begin(), splitBinData.end());
     }
     if (kernelIndex != -1) {
-        GenerateRangeKernelBin(outputVec, profBinData, {static_cast<uint16_t>(currentStreamId), static_cast<uint16_t>(currentTaskId)}, path,
-                               round, static_cast<size_t>(kernelIndex));
+        GenerateRangeKernelBin(outputVec, profBinData,
+            {static_cast<uint16_t>(currentStreamId), static_cast<uint32_t>(currentTaskId)}, path, round,
+            static_cast<size_t>(kernelIndex));
     }
 }
 
@@ -957,8 +986,9 @@ void DeviceDataParse::ParseSingleRangeData(const string &path)
         LogDebug("No need to parse range replay data in [%s].", path.c_str());
         return;
     }
+    const bool streamExpand = IsRangeStreamExpand(outputVec);
     // get range replay duration
-    GetRangeKernelDurBin(path);
+    GetRangeKernelDurBin(path, streamExpand);
     int profBinCount = 1;
     if (!metrics_.isBasicInfo || metrics_.HasEnabledPmu()) {
         if (chipProductType_ == ChipProductType::ASCEND950_SERIES) {
@@ -968,7 +998,7 @@ void DeviceDataParse::ParseSingleRangeData(const string &path)
         }
     }
     for (int i = 1; i <= profBinCount; i++) {
-        ParseRangeKernelProfBin(path, outputVec, i);
+        ParseRangeKernelProfBin(path, outputVec, i, streamExpand);
     }
 }
 

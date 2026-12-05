@@ -127,6 +127,7 @@ ArgChecker::ArgChecker(const std::string &runMode)
     } else {
         checkers_.emplace_back(&ArgChecker::CheckLaunchSkipBeforeMatch);
         checkers_.emplace_back(&ArgChecker::CheckKillAdvance);
+        checkers_.emplace_back(&ArgChecker::CheckKernelSelection);
         checkers_.emplace_back(&ArgChecker::CheckSet);
         checkers_.emplace_back(&ArgChecker::CheckReplayMode);
         checkers_.emplace_back(&ArgChecker::CheckWarmUp);
@@ -315,17 +316,38 @@ bool ArgChecker::CheckKernelNameValid(const Common::ProfArgs &config, std::strin
 
     std::set<std::string> kernelNameSet;
     Utility::SplitString(config.argKernelName, '|', kernelNameSet);
-    std::regex namePattern("^[A-Za-z0-9_*]+$");
     for (const auto &kernelName : kernelNameSet) {
         if (kernelName.empty() || kernelName.length() > MAX_KERNEL_NAME_LENGTH) {
             msg = "invalid kernel name, name is too long or empty";
             return false;
         }
-        if (!std::regex_match(kernelName, namePattern)) {
+        if (!Utility::IsKernelNamePattern(kernelName, MAX_KERNEL_NAME_LENGTH)) {
             msg = "invalid kernel name, name contains unsupported character in name,"
                   "Support characters in one kernel name are: A-Z a-z 0-9 _ *";
             return false;
         }
+    }
+    return true;
+}
+
+bool ArgChecker::CheckKernelSelection(const Common::ProfArgs &config, std::string &msg) const {
+    if (config.argKernelId.empty()) {
+        return true;
+    }
+    if (config.runMode != "device" || config.cmd.empty() || !config.argConfig.empty() ||
+        config.argReplayMode != "kernel") {
+        msg = "--kernel-id requires on-device application profiling with --replay-mode=kernel.";
+        return false;
+    }
+    std::vector<KernelIdSelector> selectors;
+    if (!ParseKernelIdSelectors(config.argKernelId, selectors)) {
+        msg = "Invalid --kernel-id. Use '[deviceId]:[streamId]:[kernelPattern]:[matchOrdinal]' selectors "
+              "separated by '|'; omit fields to match any, with explicit matchOrdinal starting at 1.";
+        return false;
+    }
+    if (!config.argKernelName.empty()) {
+        LogWarn("Both --kernel-id and --kernel-name are enabled; --kernel-id takes precedence and --kernel-name will "
+                "be ignored.");
     }
     return true;
 }

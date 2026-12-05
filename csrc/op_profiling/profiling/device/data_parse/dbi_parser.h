@@ -72,6 +72,7 @@ private:
         uint8_t outOfBoundsRead{0};
         // 是否接收到了基础组件发送的结束标志，true表示该kernel的数据已经全部发送，丢弃后续接收到的该kernel数据
         bool endFlag{false};
+        std::pair<std::size_t, uint64_t> sampleKey{0, 0};
     };
 
     struct ParseMemoryChartParams {
@@ -242,7 +243,10 @@ private:
     bool ParseLoadStoreRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
  	bool IsLoadOperation(const Common::LoadStoreRecord &record);
     bool ParseAtomRedRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
-    // key: clientId, 所有client一次性只会发送一个kernel的数据，基础组件每个线程clientId唯一
+    // 将 (clientId, sampleId) 映射到内部唯一 slot key，避免同进程多样本共用累加器
+    std::size_t ResolveSampleKey(std::size_t clientId, uint64_t sampleId);
+    std::map<std::pair<std::size_t, uint64_t>, std::size_t> sampleKeys_;
+    std::size_t nextSampleKey_{1};
     std::unordered_map<std::size_t, MemoryChartMetrics> memoryChartMetrics_;
     std::string outputPath_;
     std::map<Common::RecordType,

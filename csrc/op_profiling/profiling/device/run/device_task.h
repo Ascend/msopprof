@@ -87,6 +87,7 @@ public:
             cmd.emplace_back(Utility::JoinPath({Utility::GetMsopprofPath(), Path::KERNEL_LAUNCHER_PATH_FROM_MSOPPROF}));
         }
         profConfig_ = {outputPath, kernelName_, profMaxTimes_, profSkipTimes_};
+        profConfig_.kernelIdSelectors_ = profConfig->kernelIdSelectors_;
         enabledDbiTypes_ = BuildEnabledDbiTypes();
     }
     ~DeviceTask() override = default;

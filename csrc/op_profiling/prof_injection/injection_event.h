@@ -38,6 +38,7 @@ public:
     bool StartDisposeClientAsk(const MessageOfProfConfig &profMessage,
                                const Common::ProfConfig &profConfig);
     void Stop();
+    bool CheckCollectionResults() const;
     void RegisterPacketHandler(const PacketHandler &handler);
     void UnregisterPacketHandler(ProfPacketType packetType);
 

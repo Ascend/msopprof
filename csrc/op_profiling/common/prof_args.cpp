@@ -16,15 +16,88 @@
 
 
 #include "prof_args.h"
+#include <array>
 #include <cmath>
 #include <cctype>
 #include <regex>
+#include <sstream>
+#include <tuple>
 #include "include/opprof/Protocol.h"
 #include "json_parser.h"
 #include "log.h"
+#include "ustring.h"
 
 using namespace Utility;
 namespace Common {
+
+namespace {
+bool SplitFourFields(const std::string &text, std::array<std::string, 4> &fields) {
+    size_t start = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        size_t pos = text.find(':', start);
+        if (pos == std::string::npos) {
+            return false;
+        }
+        fields[i] = text.substr(start, pos - start);
+        start = pos + 1;
+    }
+    if (text.find(':', start) != std::string::npos) {
+        return false;
+    }
+    fields[3] = text.substr(start);
+    return true;
+}
+
+bool ParseKernelIdSelector(const std::string &text, KernelIdSelector &selector) {
+    std::array<std::string, 4> fields;
+    if (text.find_first_of("+-") != std::string::npos || !SplitFourFields(text, fields)) {
+        return false;
+    }
+    selector = KernelIdSelector{};
+    if (!fields[0].empty()) {
+        if (!Utility::StringToNum(fields[0], selector.deviceId)) {
+            return false;
+        }
+        selector.hasDeviceId = true;
+    }
+    if (!fields[1].empty()) {
+        if (!Utility::StringToNum(fields[1], selector.streamId)) {
+            return false;
+        }
+        selector.hasStreamId = true;
+    }
+    if (!fields[2].empty()) {
+        if (!Utility::IsKernelNamePattern(fields[2], MAX_KERNEL_NAME_LENGTH)) {
+            return false;
+        }
+        selector.kernelName = std::move(fields[2]);
+    }
+    return fields[3].empty() || (Utility::StringToNum(fields[3], selector.ordinal) && selector.ordinal != 0);
+}
+} // namespace
+
+bool ParseKernelIdSelectors(const std::string &input, std::vector<KernelIdSelector> &selectors) {
+    std::vector<KernelIdSelector> parsed;
+    std::set<std::tuple<bool, uint32_t, bool, uint32_t, std::string, uint64_t>> seen;
+    if (input.empty() || input.back() == '|') {
+        return false;
+    }
+    std::istringstream inputStream(input);
+    std::string text;
+    while (std::getline(inputStream, text, '|')) {
+        KernelIdSelector selector{};
+        if (!ParseKernelIdSelector(text, selector)) {
+            return false;
+        }
+        if (seen.emplace(selector.hasDeviceId, selector.deviceId, selector.hasStreamId, selector.streamId,
+                    selector.kernelName, selector.ordinal)
+                .second) {
+            parsed.push_back(std::move(selector));
+        }
+    }
+    selectors = std::move(parsed);
+    return true;
+}
 
 const std::map<std::string, ProfMetricsSet> SET_DEFINITIONS_A2A3{
     {"default", {{"Default"}, "Suitable for first-round fast analysis."}},

@@ -73,6 +73,7 @@ ArgParser BuildDeviceArgParser(ProfArgs &args)
     argParser.Add(Option<std::string>('\0', "output", "STRING", args.argOutput));
     argParser.Add(Option<ProfMetricsAbilityConfig>('\0', "aic-metrics", "MetricsLists", args.argAicMetrics));
     argParser.Add(Option<std::string>('\0', "kernel-name", "STRING", args.argKernelName));
+    argParser.Add(Option<std::string>('\0', "kernel-id", "SELECTORS", args.argKernelId));
     argParser.Add(Option<std::string>('\0', "launch-count", "STRING", args.argLaunchCount));
     argParser.Add(Option<std::string>('\0', "launch-skip-before-match", "STRING", args.argLaunchSkipBeforeMatch));
     argParser.Add(Option<std::string>('\0', "replay-mode", "STRING", args.argReplayMode));
@@ -193,8 +194,15 @@ void PrintDeviceHelp(ChipType chipType)
                   << "                                                | PCSampling | PipeTimeline | InstrTimeline |" << std::endl
                   << "      --instr-timeline-pipe <PIPE>          Specify the pipe for InstrTimeline." << std::endl;
     }
-    std::cout << "      --kernel-name <NAME>                  Specify the kernel name to profile." << std::endl
-              << "                                              Not effective in config mode." << std::endl;
+    std::cout
+        << "      --kernel-name <NAME>                  Specify the kernel name to profile." << std::endl
+        << "                                              Not effective in config mode." << std::endl
+        << "      --kernel-id <SELECTORS>               Select [deviceId]:[streamId]:[kernelPattern]:[matchOrdinal]."
+        << std::endl
+        << "                                              Leave a field empty to match any value." << std::endl
+        << "                                              Use '|' between selectors; effective for on-device kernel "
+           "replay."
+        << std::endl;
     if (chipType == Common::ChipType::ASCEND910B || chipType == Common::ChipType::ASCEND950) {
         std::cout << "      --set <LEVEL>                         Predefined collection level to control profiling depth." << std::endl
                   << "                                              LEVEL: default|detailed|full" << std::endl
@@ -320,7 +328,9 @@ void PrintListSets()
 
     auto printChipSet = [](const ChipSetInfo &chipSet) {
         std::cout << "  Chip: " << chipSet.chipName << std::endl;
-        for (const auto &[setName, setInfo] : chipSet.defs) {
+        for (const auto &entry : chipSet.defs) {
+            const auto &setName = entry.first;
+            const auto &setInfo = entry.second;
             std::cout << "    Set: " << setName << std::endl;
             std::cout << "      Expanded metrics: ";
             for (size_t i = 0; i < setInfo.metrics.size(); ++i) {

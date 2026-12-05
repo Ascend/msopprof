@@ -33,6 +33,12 @@ constexpr uint16_t AICORE_LENGTH = 128;
 constexpr uint16_t L2_CACHE_LENGTH = 72;
 constexpr uint16_t HWTS_LENGTH = 64;
 constexpr uint16_t FUNC_TYPE_BLOCK_PMU = 0x29;
+constexpr uint16_t INVALID_STREAM_ID = UINT16_MAX; // 与 msprof DEFAULT_STREAM_ID 一致（A5/V6 硬件记录无 streamId 字段）
+constexpr uint16_t PLACE_HOLDER_SQE = 3;
+constexpr uint16_t EVENT_RECORD_SQE = 4;
+
+void DecodeStarsStreamAndTaskId(ChipProductType chip, uint16_t rawStreamId, uint16_t rawTaskId, uint16_t &streamId,
+    uint32_t &taskId, bool streamExpand = false, uint16_t sqeType = 0);
 
 enum class SqeType : uint16_t {
     AIC_TYPE = 0,
@@ -53,12 +59,12 @@ struct SplitBlockPmuData {
 
 class FftsBlockBean {
 public:
-    explicit FftsBlockBean(const ChipProductType &chip, const std::vector<char> &bin);
+    explicit FftsBlockBean(const ChipProductType &chip, const std::vector<char> &bin, bool streamExpand = false);
 
     SplitBlockPmuData GetBlockData(const std::vector<std::uint16_t> &aicEvents,
                                    const std::vector<std::uint16_t> &aivEvents) const;
     uint16_t GetStreamId() const { return fftsBlockData_.streamId; };
-    uint16_t GetTaskId() const { return fftsBlockData_.taskId; };
+    uint32_t GetTaskId() const { return fftsBlockData_.taskId; };
     uint16_t GetFuncType() const { return fftsBlockData_.funcType; };
 
 private:
@@ -88,7 +94,7 @@ private:
         uint16_t subBlockId;
         uint16_t coreType;
         uint16_t streamId;
-        uint16_t taskId;
+        uint32_t taskId;
         uint16_t funcType;
         uint64_t totalCycles;
         std::vector<uint64_t> pmuValues;
@@ -97,7 +103,7 @@ private:
     } fftsBlockData_;
 
     void InitA5(const std::vector<char> &bin);
-    void InitA2(const std::vector<char> &bin);
+    void InitA2(const ChipProductType &chip, const std::vector<char> &bin, bool streamExpand);
     uint64_t GetTotalCycles() const { return fftsBlockData_.totalCycles; };
     std::vector<uint64_t> GetPmuValues() const { return fftsBlockData_.pmuValues; };
     uint16_t GetBlockId() const { return fftsBlockData_.blockId; };
@@ -110,7 +116,7 @@ private:
 
 class AcsqBean {
 public:
-    AcsqBean(const ChipProductType &chip, const std::vector<char> &bin);
+    AcsqBean(const ChipProductType &chip, const std::vector<char> &bin, bool streamExpand = false);
 
     uint16_t GetTaskType() const;
 
@@ -118,7 +124,7 @@ public:
 
     uint16_t GetStreamId() const;
 
-    uint16_t GetTaskId() const;
+    uint32_t GetTaskId() const;
 
     uint64_t GetSystemTime() const;
 
@@ -142,7 +148,7 @@ private:
     struct AcsqData {
         uint16_t taskType;
         uint16_t funcType;
-        uint16_t taskId;
+        uint32_t taskId;
         uint16_t streamId;
         uint64_t systemTime;
     } acsqData_{};

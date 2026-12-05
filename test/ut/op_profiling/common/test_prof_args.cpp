@@ -690,3 +690,24 @@ TEST(CustomInputConfigTest, timeline_merge_config_invalid_field_expect_reject) {
     RemoveAll(path);
     config.Reset();
 }
+
+TEST(ProfArgs, parse_kernel_id_selectors_and_deduplicate) {
+    std::vector<KernelIdSelector> selectors;
+    ASSERT_TRUE(ParseKernelIdSelectors("0:3:add*:2|::mul:|0:3:add*:2", selectors));
+    ASSERT_EQ(selectors.size(), 2U);
+    EXPECT_TRUE(selectors[0].hasDeviceId);
+    EXPECT_EQ(selectors[0].deviceId, 0U);
+    EXPECT_TRUE(selectors[0].hasStreamId);
+    EXPECT_EQ(selectors[0].streamId, 3U);
+    EXPECT_EQ(selectors[0].kernelName, "add*");
+    EXPECT_EQ(selectors[0].ordinal, 2U);
+    EXPECT_FALSE(selectors[1].hasDeviceId);
+    EXPECT_FALSE(selectors[1].hasStreamId);
+    EXPECT_EQ(selectors[1].kernelName, "mul");
+    EXPECT_EQ(selectors[1].ordinal, 0U);
+
+    EXPECT_FALSE(ParseKernelIdSelectors("", selectors));
+    EXPECT_FALSE(ParseKernelIdSelectors("0:3:add:0", selectors));
+    EXPECT_FALSE(ParseKernelIdSelectors("0:3:add:1|", selectors));
+    EXPECT_FALSE(ParseKernelIdSelectors("0:3:bad/name:1", selectors));
+}

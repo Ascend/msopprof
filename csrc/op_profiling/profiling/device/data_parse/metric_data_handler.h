@@ -157,9 +157,24 @@ public:
     inline int64_t GetL2CacheEvict() const { return l2CacheEvict_; }
     inline bool GetHasSimt() const { return hasSimt_; }
 
+    // 样本的运行时流号由注入侧写入 op_basic_info.txt 的 "Stream Id="，用于过滤同卡背景流的 PMU/STARS 记录。
+    // A5/V6 硬件 PMU/ACSQ 记录无 streamId 字段（解码为 INVALID_STREAM_ID），不按流号丢弃。
+    bool IsFilteredByStream(uint16_t streamId) const {
+        if (targetStreamId_ < 0 || streamId == INVALID_STREAM_ID) {
+            return false;
+        }
+        return streamId != static_cast<uint16_t>(targetStreamId_);
+    }
+    // 采集侧通过 MsprofCompactInfo(level=5000, type=804) 落盘的 "Stream Expand="，未写时默认 false（与 msprof 一致）。
+    bool IsStreamExpand() const { return isStreamExpand_; }
+    // 整个 bin 的记录全部被流号过滤掉时，指标会静默为空，必须告警出运行时流号以便定位口径不一致。
+    void WarnIfAllFilteredByStream(std::size_t dropped, std::size_t kept, const char *source) const;
+
     int64_t aicoreFreq_;
     int64_t taskSchedulerFreq_;
     int64_t aiCoreNum_;
+    int32_t targetStreamId_ = -1;
+    bool isStreamExpand_ = false;
     Common::ChipType chipType_;
     int64_t l2CacheEvict_ = -1;
     uint64_t pcOffsetByPcSampling_ = 0;

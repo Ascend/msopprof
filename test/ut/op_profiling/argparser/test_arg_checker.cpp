@@ -921,13 +921,13 @@ TEST(ArgChecker, test_CheckOutputPathValid_with_warning_and_invalid_cases) {
 TEST(ArgChecker, test_ArgChecker_size_expect_return_true)
 {
     ArgChecker checker1("device");
-    ASSERT_TRUE(checker1.checkers_.size() == 17);
+    ASSERT_TRUE(checker1.checkers_.size() == 18);
 
     ArgChecker checker2("simulator");
     ASSERT_TRUE(checker2.checkers_.size() == 13);
 
     ArgChecker checker3("");
-    ASSERT_TRUE(checker3.checkers_.size() == 17);
+    ASSERT_TRUE(checker3.checkers_.size() == 18);
     GlobalMockObject::verify();
 }
 
@@ -1461,4 +1461,30 @@ TEST(ArgNormalize, normalize_aic_metrics_with_set_expect_error_lowercase)
     ArgNormalize normalizer;
     ASSERT_FALSE(normalizer.Normalize(args, msg));
     ASSERT_NE(msg.find("--set and --aic-metrics cannot be specified together"), std::string::npos);
+}
+
+TEST(ArgChecker, check_kernel_id_validation_and_conflicts) {
+    ArgChecker checker("device");
+    Common::ProfArgs args;
+    args.runMode = "device";
+    args.argReplayMode = "kernel";
+    args.cmd = {"./app"};
+    args.argKernelId = "0:2:add*:1";
+    std::string msg;
+    EXPECT_TRUE(checker.CheckKernelSelection(args, msg));
+
+    args.argKernelName = "add";
+    EXPECT_TRUE(checker.CheckKernelSelection(args, msg));
+
+    args.argKernelName.clear();
+    args.argLaunchSkipBeforeMatch = "1";
+    EXPECT_TRUE(checker.CheckKernelSelection(args, msg));
+
+    args.argLaunchSkipBeforeMatch = "0";
+    args.argReplayMode = "application";
+    EXPECT_FALSE(checker.CheckKernelSelection(args, msg));
+
+    args.argReplayMode = "kernel";
+    args.argKernelId = "bad_format";
+    EXPECT_FALSE(checker.CheckKernelSelection(args, msg));
 }

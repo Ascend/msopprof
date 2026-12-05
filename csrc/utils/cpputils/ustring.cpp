@@ -148,7 +148,7 @@ bool IsDigit(std::string const &digit)
         return false;
     }
     for (;index < digit.length(); index++) {
-        if (!isdigit(digit[index])) {
+        if (!isdigit(static_cast<unsigned char>(digit[index]))) {
             return false;
         }
     }

@@ -38,7 +38,7 @@ namespace Profiling {
 class DeviceDataParse : public DataParse {
 public:
     DeviceDataParse(Common::ChipType chipType, Common::PmuEventsId pmuEventsId,
-        Common::ProfMetricsAbilityConfig metrics, const std::string &kernelNameFilter = "");
+        Common::ProfMetricsAbilityConfig metrics, const std::string &kernelNameFilter = "", bool hasKernelId = false);
     bool Execute(std::string dataPath) override;
 
 private:
@@ -91,10 +91,11 @@ private:
     bool ParserInit();
     void ParseTmpDump(const std::string &tmpPath);
     void GetRangeFreq(const std::string &path, std::vector<std::string> &freqs) const;
-    void GetRangeKernelDurBin(const std::string &path);
+    void GetRangeKernelDurBin(const std::string &path, bool streamExpand = false);
     void GenerateRangeKernelBin(const std::vector<std::string> &outputVec, const std::vector<char> &profBinData,
-                                const std::pair<uint16_t, uint16_t> &streamAndTaskId, const std::string &path, int round, size_t kernelIndex);
-    void ParseRangeKernelProfBin(const std::string &path, const std::vector <std::string> &outputVec, int round);
+        const std::pair<uint16_t, uint32_t> &streamAndTaskId, const std::string &path, int round, size_t kernelIndex);
+    void ParseRangeKernelProfBin(
+        const std::string &path, const std::vector<std::string> &outputVec, int round, bool streamExpand = false);
     void ParseSingleRangeData(const std::string &path);
     void CopyDfxRegionFiles(
         const std::string &kernelDir, const std::vector<std::string> &fileNames, const std::regex &pattern);
@@ -109,8 +110,9 @@ private:
     Common::ChipType chipType_;
     ChipProductType chipProductType_;
     Common::PmuEventsId pmuEventsId_;
-    // range replay duration map: map<pair<streamId, taskId>, vector<char>>
-    std::map<std::pair<uint16_t, uint16_t>, std::vector<char>> rangeReplayDurBinMap_;
+    // range replay duration map: map<pair<streamId, taskId>, vector<char>> (A5 taskId 为 32 位唯一 ID)
+    std::map<std::pair<uint16_t, uint32_t>, std::vector<char>> rangeReplayDurBinMap_;
+    bool hasKernelId_{false};
 };
 }
 

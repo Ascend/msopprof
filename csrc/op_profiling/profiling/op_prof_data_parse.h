@@ -20,7 +20,9 @@
 
 #include <atomic>
 #include <mutex>
+#include <string>
 #include <utility>
+#include <vector>
 #include "common/prof_args.h"
 #include "json_parser.h"
 namespace Profiling {
@@ -44,11 +46,18 @@ protected:
     bool ParserDeviceIdDir(const std::string &dataPath);
     bool ExecuteSummary(const std::string &outputPath) const;
 
+    struct DeviceDirInfo {
+        std::string devicePath;
+        std::vector<std::string> streamPaths;
+        bool hasDirectKernelDir{false};
+    };
+
     Common::ProfMetricsAbilityConfig metrics_;
     bool isTheOnlyKernel_ {true};
     std::string theOnlyKernelPath_;
     bool isTheOnlyDevice_ {true};
     std::string theOnlyDevicePath_;
+    std::vector<DeviceDirInfo> deviceDirs_;
     int16_t totalKernelNum_ {0};
     int16_t failedKernelNum_ {0};
     std::string kernelNameFilter_;

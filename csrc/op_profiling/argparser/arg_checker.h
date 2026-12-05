@@ -36,6 +36,7 @@ private:
     bool CheckApplicationValid(Common::ProfArgs const &args, std::string &msg) const;
     bool CheckOutputPathValid(Common::ProfArgs const &config, std::string &msg) const;
     bool CheckKernelNameValid(Common::ProfArgs const &config, std::string &msg) const;
+    bool CheckKernelSelection(const Common::ProfArgs &config, std::string &msg) const;
     bool CheckLaunchCount(const Common::ProfArgs &config, std::string &msg) const;
     bool CheckLaunchSkipBeforeMatch(const Common::ProfArgs &config, std::string &msg) const;
     bool CheckReplayMode(const Common::ProfArgs &config, std::string &msg) const;
