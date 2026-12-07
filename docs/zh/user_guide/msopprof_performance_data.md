@@ -472,7 +472,7 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 
 ## Summary（算子基础信息汇总）
 
-当上板调优任务包含两条以上算子记录时，会生成算子基础信息汇总文件summary.csv。每行对应一条算子执行记录，按Device ID顺序展示。
+当上板调优任务产生两条及以上有效算子执行记录时，会生成算子基础信息汇总文件summary.csv；有效记录不足两条时，不生成summary。每行对应一条算子执行记录，按Device ID顺序展示。
 
 **图 1** summary.csv
 

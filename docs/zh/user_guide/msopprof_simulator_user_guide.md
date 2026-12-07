@@ -499,11 +499,12 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
     MindStudio Insight工具以时序图方式为用户提供指令在昇腾AI处理器上的运行情况，用户可通过分析时序图中的指令详情、指令执行时间、指令关联代码的调用栈及指令/流水间同步连线等信息，识别微观指令的时序优化点。通过观察Timeline的流水排布等信息判断算子运行过程中可能存在的性能问题，如指令间未能有效并行等。
 
     **图 1** 时间线界面
-    ![MindStudio Insight时间线界面时序图，展示各PIPE指令运行时长与指令间依赖关系](../figures/时间线界面.png "时间线界面")
+    ![MindStudio Insight时间线界面时序图，展示各PIPE指令运行时长与指令间依赖关系](../figures/时间线界面1.png "时间线界面")
 
     - 展示各PIPE中各指令的运行时长以及不同PIPE间的指令依赖关系，帮助用户分析流水排布间可能存在的性能优化点。
     - 支持将流水指令信息与代码关联，指导用户如何基于代码去优化流水排布。
     - 支持在选中详情展示与GM有关指令的数据搬运量。
+    - 仅Ascend 950PR&950DT系列产品支持展示ub_bank_conflicts总览和ub_bank_conflict_locations详情。
 
     **图 2** scalar耗时展示<a id="scalar耗时展示"></a>
     ![仿真流水图中Scalar头开销展示，标注cache_time与ccu_time两段耗时](../figures/仿真流水图展示scalar耗时.png "scalar耗时展示")
@@ -562,8 +563,10 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
     |执行次数|支持|支持|支持|支持|查看算子源码与指令的执行次数。|
     |GPR Count|支持|支持|支持|不支持|查看寄存器使用情况。<br>不支持使用TRACE_START和TRACE_STOP接口查看部分算子的寄存器使用情况。|
     |UB Bank冲突|支持|支持|支持|不支持|-|
-    |Vector计算单元利用率|支持|支持|支持|不支持|-|
+    |Vector计算单元利用率|支持|支持|支持|支持|-|
     |Process Bytes|支持|支持|不支持|不支持|查看与GM有关的数据搬运量。|
+    |UB单元读冲突|支持|支持|不支持|支持|该PC所有准入执行与读对端请求的已确认竞争次数。|
+    |UB单元写冲突|支持|支持|不支持|支持|该PC所有准入执行与写对端请求的已确认竞争次数。|
 
 ## 内存通路吞吐率波形图
 
