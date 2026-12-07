@@ -55,7 +55,7 @@ msOpProf工具支持在线安装、离线安装以及源码安装，安装操作
 
 ## 💡 典型案例
 
-msOpProf通过一些典型案例帮助您理解并使用工具，具体案例请参见《[msOpProf 典型案例](./docs/zh/best_practices/typical_cases.md)》。
+msOpProf通过一些典型案例帮助您理解并使用工具，具体案例请参见《[msOpProf 典型案例](./docs/zh/best_practices/README.md)》。
 
 ## 🌌 智能检索
 

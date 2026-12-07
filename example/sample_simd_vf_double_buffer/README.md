@@ -1,13 +1,42 @@
 # SIMD VF 流水诊断案例
 
-## 案例说明
+## 概述
 
-本案例提供一个数值正确、存在性能瑕疵的融合向量算子，用于仿真流水诊断和优化练习。工程只包含待诊断版本，可调用 `msprof-op-simulator-pipeline-analysis` Skill，从新采集的流水、指令和源码中形成优化建议。
+本样例提供一个数值正确、存在性能瑕疵的融合向量算子，用于 **msOpProf simulator** 仿真流水诊断和优化练习。工程只包含待诊断版本，可调用 `msprof-op-simulator-pipeline-analysis` Skill，从新采集的流水、指令和源码中形成优化建议。
 
 本案例提供两种演示方案：
 
-- [工程手动执行演示](#工程手动执行演示)：按步骤完成算子编译、仿真流水采集和精度校验。
+- [编译运行](#工程手动执行演示)：按步骤手动完成算子编译、仿真流水采集和精度校验。
 - [msAgent 演示](#msagent-演示)：通过简短提示词，由 msAgent 分析流水空泡，在工程副本中优化、复测并展示对比结果。
+
+## 适用场景
+
+- 面向 C API `__simd_vf__` 融合向量算子的仿真流水空泡诊断与同步依赖排查。
+- 算子已配置双缓冲但流水未形成有效重叠，需要结合 `trace.json`、`*_instr_exe.csv` 和 `dump/` 定位多余同步点（如 `PIPE_ALL` 屏障）。
+
+## 支持的产品范围
+
+- Ascend 950PR&950DT系列产品（`dav-3510` 仿真器，无需真实 NPU）
+
+## 目录结构
+
+```text
+├── sample_simd_vf_double_buffer/
+│   ├── CMakeLists.txt                       // 编译工程文件
+│   ├── LICENSE                              // 许可证文件
+│   ├── add_double_buffer.asc                // Ascend C 算子实现（待诊断版本）
+│   ├── data_utils.h                         // 数据加载与保存工具头文件
+│   ├── figures/
+│   │   └── msagent_pipeline_comparison.png  // 基线与优化后流水对比图
+│   ├── scripts/
+│   │   ├── gen_data.py                      // 输入与 golden 数据生成脚本
+│   │   └── verify_result.py                 // 输出精度校验脚本
+│   └── README.md                            // 本说明文件
+```
+
+## 样例描述
+
+### 核心逻辑
 
 | 项目 | 规格 |
 |---|---|
@@ -17,7 +46,13 @@
 | 分块 | 六个 20992 元素满块，一个 5120 元素尾块 |
 | 输出二进制 | `demo` |
 
-## 工程手动执行演示
+### 优化改动
+
+本工程仓库仅保留待诊断实现：算子已具备 Ping/Pong Buffer，但在块循环末尾调用了 `asc_sync_pipe(PIPE_ALL)`，导致各数据块的搬入、VF 计算与搬出串行执行，双缓冲未能发挥作用。
+
+优化方向为移除 `add_double_buffer` 块循环末尾的 `asc_sync_pipe(PIPE_ALL)`，保留输入/输出 Buffer 的 `asc_lock/asc_unlock` 及 Kernel 退出前的全流水同步，具体优化复测过程与前后对比见 [msAgent 演示](#msagent-演示)。
+
+## 编译运行<a id="工程手动执行演示"></a>
 
 ### 环境准备
 
@@ -34,9 +69,19 @@ cmake -S . -B build
 cmake --build build -j2
 ```
 
-默认架构为 `dav-3510`，运行模式为 `sim`，递推次数为 14，已启用 `-g` 源码映射。
+- 编译选项说明
 
-### 算子运行
+| 选项 | 可选值 | 说明 |
+|------|--------|------|
+| `CMAKE_ASC_ARCHITECTURES` | `dav-3510`（默认） | NPU 架构：仅支持 `dav-3510`（Ascend 950PR&950DT 系列产品） |
+| `CMAKE_ASC_RUN_MODE` | `sim`（默认）、`npu` | 运行模式：`sim` 仿真运行（`msprof op simulator` 需用此模式产物）；`npu` 上板运行 |
+| `FUSED_ITERATIONS` | 正整数（默认 `14`） | 融合算子递推轮次；修改后运行 `gen_data.py` 时需同步指定相同的 `--fused-iterations` |
+
+> **注意**：切换运行模式或 `FUSED_ITERATIONS` 前需清理 cmake 缓存，可在 `build` 目录下执行 `rm CMakeCache.txt` 后重新 cmake（或使用独立构建目录）。工程默认已启用 `-g` 源码映射。
+
+### 算子运行与性能采集
+
+#### 优化前：采集基线数据
 
 生成输入，运行算子并采集仿真数据，然后校验精度：
 
@@ -49,7 +94,7 @@ python3 ../scripts/verify_result.py output/output.bin output/golden.bin
 
 示例使用 `Ascend950PR_9599` 仿真器。精度校验成功时输出 `test pass!`。
 
-### 性能分析
+#### 优化前：分析性能瓶颈
 
 在 `build/profiling/OPPROF_*/` 中查看采集产物：
 
@@ -60,6 +105,12 @@ python3 ../scripts/verify_result.py output/output.bin output/golden.bin
 | `dump/` | 同步指令、Buffer ID 和地址依赖 |
 
 使用单核或汇总流水中的一份进行统计，避免重复计数；仿真时序不作为上板加速比。
+
+### 性能调优总结
+
+| 优化前现象 | 调优动作 | 原因 |
+|---|---|---|
+| 已配置 Ping/Pong Buffer，但 trace 中搬入、VF 与写回无重叠，dump 中每块搬出后出现 `BAR PIPE:ALL` | 移除块循环末尾的 `asc_sync_pipe(PIPE_ALL)`，保留 `asc_lock/asc_unlock` 及 Kernel 退出前全流水同步 | 解除块间不必要的全流水屏障，使相邻数据块的 MTE2、VF 和 MTE3 在满足依赖后重叠执行 |
 
 ### 注意事项
 

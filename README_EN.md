@@ -55,7 +55,7 @@ For details about how to use the tool, see the [msOpProf User Guide](./docs/en/u
 
 ## 💡 Typical Cases
 
-msOpProf helps you understand and use the tool through some typical cases. For specific cases, see [msOpProf Typical Cases](./docs/en/best_practices/typical_cases.md).
+msOpProf helps you understand and use the tool through some typical cases. For specific cases, see [msOpProf Typical Cases](./docs/en/best_practices/README.md).
 
 ## 🌌 Intelligent Search
 
