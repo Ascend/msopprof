@@ -69,9 +69,48 @@ void DecodeStarsStreamAndTaskId(ChipProductType chip, uint16_t rawStreamId, uint
 FftsBlockBean::FftsBlockBean(const ChipProductType &chip, const vector<char> &bin, bool streamExpand) {
     if (IsChipSeriesTypeValid(chip, ChipProductType::ASCEND950_SERIES)) {
         InitA5(bin);
+    } else if (IsChipSeriesTypeValid(chip, ChipProductType::ASCEND960_SERIES)) {
+        InitA6(bin);
     } else {
         InitA2(chip, bin, streamExpand);
     }
+}
+
+void FftsBlockBean::InitA6(const vector<char> &bin)
+{
+    if (memcpy_s(&fftsConstructA6_, sizeof(fftsConstructA6_), bin.data(), bin.size()) != EOK) {
+        return;
+    }
+    constexpr uint16_t blockIdIndex = 1;
+    constexpr uint16_t coreInfoIndex = 2;
+    constexpr uint16_t subBlockIdIndex = 3;
+    constexpr uint16_t coreIdOffset = 8;
+    constexpr uint16_t coreIdAndOperation = 0xff;
+    constexpr uint16_t coreTypeAndOperation = 1;
+    constexpr uint16_t totalCyclesIndex = 0;
+    constexpr uint16_t pmuBeginIndex = 1;
+    constexpr uint16_t pmuTotalNum = 10;
+    constexpr uint16_t startTimeIndex = pmuBeginIndex + pmuTotalNum;
+    constexpr uint16_t endTimeIndex = startTimeIndex + 1;
+    constexpr uint16_t funcTypeMask = 0x3f;
+    constexpr uint16_t funcTypeIndex = 0;
+    constexpr uint16_t streamIdIndex = 2;
+    constexpr uint16_t taskIdIndex = 3;
+
+    fftsBlockData_.funcType = fftsConstructA6_.shortNums1[funcTypeIndex] & funcTypeMask;
+    fftsBlockData_.blockId = fftsConstructA6_.shortNums2[blockIdIndex];
+    fftsBlockData_.subBlockId = fftsConstructA6_.shortNums2[subBlockIdIndex];
+    fftsBlockData_.coreId = (fftsConstructA6_.shortNums2[coreInfoIndex] >> coreIdOffset) & coreIdAndOperation;
+    fftsBlockData_.coreType = fftsConstructA6_.shortNums2[coreInfoIndex] & coreTypeAndOperation;
+    fftsBlockData_.totalCycles = fftsConstructA6_.longlongNums1[totalCyclesIndex];
+    DecodeStarsStreamAndTaskId(ChipProductType::ASCEND960_SERIES,
+        fftsConstructA6_.shortNums1[streamIdIndex], fftsConstructA6_.shortNums1[taskIdIndex],
+        fftsBlockData_.streamId, fftsBlockData_.taskId);
+    for (uint16_t i = pmuBeginIndex; i < pmuBeginIndex + pmuTotalNum; i++) {
+        fftsBlockData_.pmuValues.emplace_back(fftsConstructA6_.longlongNums2[i]);
+    }
+    fftsBlockData_.startSystemTime = fftsConstructA6_.longlongNums2[startTimeIndex];
+    fftsBlockData_.endSystemTime = fftsConstructA6_.longlongNums2[endTimeIndex];
 }
 
 void FftsBlockBean::InitA5(const vector<char> &bin)
@@ -175,7 +214,9 @@ AcsqBean::AcsqBean(const ChipProductType &chip, const vector<char> &bin, bool st
     constexpr uint16_t taskTypeOffset = 10;
     constexpr uint16_t funcTypeAndOperation = 63;
     constexpr uint16_t systemTimeIndex = 0;
-    if (IsChipSeriesTypeValid(chip, ChipProductType::ASCEND950_SERIES)) {
+    // A6 duration records use the shared 32-byte task layout.
+    if (IsChipSeriesTypeValid(chip, ChipProductType::ASCEND950_SERIES) ||
+        IsChipSeriesTypeValid(chip, ChipProductType::ASCEND960_SERIES)) {
         if (memcpy_s(&acsqA5Construct_, sizeof(acsqA5Construct_), &bin[0], bin.size()) != EOK) {
             return;
         }

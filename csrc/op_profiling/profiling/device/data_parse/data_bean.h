@@ -88,6 +88,15 @@ private:
         uint64_t longlongNums2[12];
     } fftsConstructA5_{};
 
+    // A6 PMU block format: 4short 1longlong 4short 13longlong, total 128B.
+    struct FftsConstructA6 {
+        uint16_t shortNums1[4];
+        uint64_t longlongNums1[1];
+        uint16_t shortNums2[4];
+        uint64_t longlongNums2[13];
+    } fftsConstructA6_{};
+    static_assert(sizeof(FftsConstructA6) == FFTS_LENGTH, "Unexpected A6 PMU block size");
+
     struct FftsBlockData {
         uint16_t coreId;
         uint16_t blockId;
@@ -103,6 +112,7 @@ private:
     } fftsBlockData_;
 
     void InitA5(const std::vector<char> &bin);
+    void InitA6(const std::vector<char> &bin);
     void InitA2(const ChipProductType &chip, const std::vector<char> &bin, bool streamExpand);
     uint64_t GetTotalCycles() const { return fftsBlockData_.totalCycles; };
     std::vector<uint64_t> GetPmuValues() const { return fftsBlockData_.pmuValues; };

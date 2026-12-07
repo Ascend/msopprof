@@ -52,6 +52,7 @@ repos:
         files: \.(c|h|cpp|hpp|cc|hh|cxx|hxx)$
         entry: git-clang-format
         args: [--binary, clang-format, -f]
+        require_serial: true
         exclude: \.(build|test|third-party)
 
   # -------------------------- Gitleaks 本地离线二进制扫描 --------------------------

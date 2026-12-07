@@ -46,6 +46,8 @@ DeviceDataParse::DeviceDataParse(Common::ChipType chipType, PmuEventsId pmuEvent
     // register different profiling data handler
     chipInfoMap_ = {{ChipType::ASCEND950, {MetricHeaderForA5, Common::AIC_EVENTS_FOR_A5,
                         Common::AIV_EVENTS_FOR_A5}},
+                    {ChipType::ASCEND960, {MetricHeaderForA6, Common::AIC_EVENTS_FOR_A6,
+                        Common::AIV_EVENTS_FOR_A6}},
                     {ChipType::ASCEND910B, {MetricHeaderFor910B, Common::AIC_EVENTS_FOR_910B,
                         Common::AIV_EVENTS_FOR_910B}},
                     {ChipType::ASCEND310P, {MetricHeaderFor310P, Common::AIC_EVENTS_FOR_310P, {}}},
@@ -76,6 +78,8 @@ unique_ptr<DataHandler> GetHandle(ChipType chipType) {
                 return Utility::MakeUnique<DataHandlerOf310P>();
             case ChipProductType::ASCEND950_SERIES:
                 return Utility::MakeUnique<DataHandlerOf91095>();
+            case ChipProductType::ASCEND960_SERIES:
+                return Utility::MakeUnique<DataHandlerOf91095>(ChipType::ASCEND960, DefaultDeviceInfoForA6);
             default:
                 return Utility::MakeUnique<DataHandlerOf910B>();
         }
@@ -741,8 +745,12 @@ std::map<std::string, ProfBinInfo, FileNameCompare> DeviceDataParse::GetProfBinI
     // 不采集pmu时仅仅完成1轮空的DeviceProf1.bin的解析，用于获取算子类型
     if (!metrics.HasEnabledPmu()) {
         ProfBinInfo info;
-        info.aicEvents = chipProductType_ == ChipProductType::ASCEND950_SERIES ? vector<uint16_t>(PMU_EVENT_MAX_NUM_A5, 0) : vector<uint16_t>(PMU_EVENT_MAX_NUM, 0);
-        info.aivEvents = chipProductType_ == ChipProductType::ASCEND950_SERIES ? vector<uint16_t>(PMU_EVENT_MAX_NUM_A5, 0) : vector<uint16_t>(PMU_EVENT_MAX_NUM, 0);
+        const bool useA5A6PmuLayout = chipProductType_ == ChipProductType::ASCEND950_SERIES ||
+            chipProductType_ == ChipProductType::ASCEND960_SERIES;
+        info.aicEvents =
+            useA5A6PmuLayout ? vector<uint16_t>(PMU_EVENT_MAX_NUM_A5, 0) : vector<uint16_t>(PMU_EVENT_MAX_NUM, 0);
+        info.aivEvents =
+            useA5A6PmuLayout ? vector<uint16_t>(PMU_EVENT_MAX_NUM_A5, 0) : vector<uint16_t>(PMU_EVENT_MAX_NUM, 0);
         res.insert({std::string {MSPROF_DUMPFILE_PREFIX} + "1.bin", info});
         return res;
     }
@@ -755,7 +763,7 @@ std::map<std::string, ProfBinInfo, FileNameCompare> DeviceDataParse::GetProfBinI
     GetRelatedMap(metrics, chipInfo_.aivMetricEventsMap, aivRelatedMap);
     uint16_t maxSize = max(aicEvents.size(), aivEvents.size());
     int size = PMU_EVENT_MAX_NUM;
-    if (chipProductType_ == ChipProductType::ASCEND950_SERIES) {
+    if (chipProductType_ == ChipProductType::ASCEND950_SERIES || chipProductType_ == ChipProductType::ASCEND960_SERIES) {
         size = PMU_EVENT_MAX_NUM_A5;
     }
     int profBinNum = static_cast<int>((maxSize + size - 1) / size);

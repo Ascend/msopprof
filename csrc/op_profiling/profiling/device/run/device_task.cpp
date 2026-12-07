@@ -116,7 +116,8 @@ std::vector<ProfDBIType> DeviceTask::BuildEnabledDbiTypes() const {
 uint32_t DeviceTask::GetReplayTimes() {
     uint32_t replayTimes = 1U;
     if (replayMode_ == ReplayMode::APPLICATION) {
-        uint32_t pmuEventMaxNum = chipType_ == ChipType::ASCEND950 ? PMU_EVENT_MAX_NUM_A5 : PMU_EVENT_MAX_NUM;
+        const uint32_t pmuEventMaxNum = chipType_ == ChipType::ASCEND950 || chipType_ == ChipType::ASCEND960 ?
+            PMU_EVENT_MAX_NUM_A5 : PMU_EVENT_MAX_NUM;
         uint32_t aicMaxTimes =
             static_cast<uint32_t>(std::ceil(static_cast<double>(pmuValue_.aicPmu.size()) / pmuEventMaxNum));
         uint32_t aivMaxTimes =

@@ -41,6 +41,8 @@
         <file value="dfx_kernel_dav-c220-cube.o"/>
         <file value="dfx_kernel_dav-c310-cube.json"/>
         <file value="dfx_kernel_dav-c310-cube.o"/>
+        <file value="dfx_kernel_dav-920r1-cube.json"/>
+        <file value="dfx_kernel_dav-920r1-cube.o"/>
         <file value="dfx_kernel_dav-m200.json"/>
         <file value="dfx_kernel_dav-m200.o"/>
         <file value="empty_kernel_dav-c220-vec.json"/>

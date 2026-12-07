@@ -528,6 +528,24 @@ const std::vector<std::string> resourceConflictForA5_ = {
     "aiv_mte3_wait_ratio",
 };
 
+const std::vector<std::string> resourceConflictForA6_ = {
+    "block_id",
+    "sub_block_id",
+    "aic_time(us)",
+    "aic_total_cycles",
+    "aic_cube_wait_ratio",
+    "aic_mte1_wait_ratio",
+    "aic_mte2_wait_ratio",
+    "aic_mte3_wait_ratio",
+    "aiv_time(us)",
+    "aiv_total_cycles",
+    "aiv_vec_bank_cflt_ratio",
+    "aiv_vec_sfu_cflt_ratio",
+    "aiv_vec_wait_ratio",
+    "aiv_mte2_wait_ratio",
+    "aiv_mte3_wait_ratio",
+};
+
 const std::map<std::string, std::vector<std::string>> MetricHeaderForA5 = {
     {std::string(Common::MsprofMetrics::ARITHMETIC_UTILIZATION), arithmeticForA5_},
     {std::string(Common::MsprofMetrics::L2_CACHE), l2CacheForA5_},
@@ -537,6 +555,12 @@ const std::map<std::string, std::vector<std::string>> MetricHeaderForA5 = {
     {std::string(Common::MsprofMetrics::PIPE_UTILIZATION), pipeForA5_},
     {std::string(Common::MsprofMetrics::RESOURCE_CONFLICT_RATIO), resourceConflictForA5_},
 };
+
+static const std::map<std::string, std::vector<std::string>> MetricHeaderForA6 = [] {
+    auto header = MetricHeaderForA5;
+    header[std::string(Common::MsprofMetrics::RESOURCE_CONFLICT_RATIO)] = resourceConflictForA6_;
+    return header;
+}();
 
 const std::vector<std::string> OpBasicHeaderForA5 = {
     "Op Name", "Op Type", "Task Duration(us)", "Block Dim", "Mix Block Dim", "Device Id", "Pid", "Current Freq",

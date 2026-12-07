@@ -63,6 +63,10 @@ struct DefaultDeviceInfo {
     int64_t aiCoreNum;
 };
 
+// The task scheduler frequency needs to be obtained from the driver and updated after physical goods are available.
+constexpr DefaultDeviceInfo DefaultDeviceInfoForA5{1650, 1000000, 32};
+constexpr DefaultDeviceInfo DefaultDeviceInfoForA6{1800, 1000000, 54};
+
 struct FileNameCompare {
     static int extractNumberFromFileName(const std::string &fileName)
     {
@@ -113,7 +117,7 @@ public:
     std::map<uint64_t, uint64_t> GetVisualizeEventMap(const std::string &blockType, const PmuEventValueMapType &originEventMap);
 
     std::map<std::string, std::vector<std::string>> metricHeader = {};
-    std::map<std::string, std::function<std::string(const CalculateParams &params)>> formulaOfA5_;
+    FormulaMap formula_;
     std::map<std::string, CalInfo> formula = {};
     std::vector<std::string> opBasicHeader = {};
     // 最后一次重放采集的BlockId与对应物理CoreId，因为每次重放的物理coreId不相同，BlockId相同，所以只记录最后一次重放的coreId数据
@@ -300,13 +304,15 @@ private:
 
 class DataHandlerOf91095 : public DataHandler {
 public:
-    DataHandlerOf91095()
+    DataHandlerOf91095() : DataHandlerOf91095(Common::ChipType::ASCEND950, DefaultDeviceInfoForA5) {}
+
+    DataHandlerOf91095(Common::ChipType chipType, const DefaultDeviceInfo &defaultDeviceInfo)
     {
-        metricHeader = MetricHeaderForA5;
+        metricHeader = chipType == Common::ChipType::ASCEND960 ? MetricHeaderForA6 : MetricHeaderForA5;
+        formula_ = chipType == Common::ChipType::ASCEND960 ? FormulaForA6 : FormulaForA5;
         opBasicHeader = OpBasicHeaderForA5;
-        formulaOfA5_ = FormulaForA5;
-        defaultDeviceInfo_ = {DEFAULT_AICORE_FREQ, DEFAULT_TSCPU_FREQ, DEFAULT_AICORE_NUM};
-        chipType_ = Common::ChipType::ASCEND950;
+        defaultDeviceInfo_ = defaultDeviceInfo;
+        chipType_ = chipType;
         InitPlatformInfo();
     }
 
@@ -325,10 +331,6 @@ std::vector<Common::MemRecord> &memoryRecords,
     void CollectStats(const Common::MemRecord &record,
         std::map<uint16_t, std::map<std::string, uint64_t>> &subblockStats,
         std::map<uint16_t, std::map<std::string, uint64_t>> &aicoreStats);
-    static constexpr int64_t DEFAULT_AICORE_FREQ = 1650;
-    // DEFAULT_TSCPU_FREQ needs to be obtained from the driver and updated after physical goods are available.
-    static constexpr int64_t DEFAULT_TSCPU_FREQ = 1000000;
-    static constexpr int64_t DEFAULT_AICORE_NUM = 32;
     bool isAic_ = false;
     bool isAiv_ = false;
 };

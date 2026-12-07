@@ -245,6 +245,139 @@ TEST(DeviceTask, LoadPmuVec_App_A5_Pipe_Memoryl0_replay)
     ASSERT_EQ(aiv_res, pmuEventsId.aivPmu);
 }
 
+TEST(DeviceTask, LoadPmuVec_App_A6_uses_A6_pipe_event_selection) {
+    ProfMetricsAbilityConfig metrics = ProfMetricsAbilityConfig(false);
+    metrics[ProfMetrics::PIPE_UTILIZATION] = {true};
+    PmuEventsId pmuEventsId;
+    pmuEventsId.LoadPmuVec(metrics, ChipType::ASCEND960, "application");
+
+    const std::vector<uint16_t> expectedAicPmu = {
+        1813, 52, 53, 1058, 1059, 1799, 1801, 1804, 1806, 1815, 10, 36, 1, 514, 515, 810, 1794, 1812, 0, 0};
+    const std::vector<uint16_t> expectedAivPmu = {
+        52, 53, 1407, 1408, 1058, 1, 10, 0, 0, 0, 514, 515, 1281, 1282, 1284, 1320, 1466, 1467, 1468, 0};
+    ASSERT_EQ(expectedAicPmu, pmuEventsId.aicPmu);
+    ASSERT_EQ(expectedAivPmu, pmuEventsId.aivPmu);
+}
+
+TEST(DeviceTask, LoadPmuVec_Kernel_A6_L2_preserves_read_write_groups) {
+    ProfMetricsAbilityConfig metrics = ProfMetricsAbilityConfig(false);
+    metrics[ProfMetrics::L2_CACHE] = {true};
+    PmuEventsId pmuEventsId;
+    pmuEventsId.LoadPmuVec(metrics, ChipType::ASCEND960, "kernel");
+
+    ASSERT_EQ(pmuEventsId.aicPmu, REPLAY_AIC_EVENTS_FOR_A6);
+    ASSERT_EQ(pmuEventsId.aivPmu, REPLAY_AIV_EVENTS_FOR_A6);
+    const std::vector<uint16_t> expectedAicFirstTwoGroups = {
+        1060, 1061, 1062, 1063, 1064, 1065, 768, 789, 790, 0,
+        1066, 1067, 1068, 1069, 1070, 1071, 512, 513, 1792, 1813};
+    const std::vector<uint16_t> expectedAivFirstTwoGroups = {
+        1060, 1061, 1062, 1063, 1064, 1065, 512, 513, 0, 0,
+        1066, 1067, 1068, 1069, 1070, 1071, 52, 53, 0, 0};
+    ASSERT_TRUE(pmuEventsId.aicPmu.size() >= expectedAicFirstTwoGroups.size());
+    ASSERT_TRUE(pmuEventsId.aivPmu.size() >= expectedAivFirstTwoGroups.size());
+    EXPECT_TRUE(std::equal(expectedAicFirstTwoGroups.begin(), expectedAicFirstTwoGroups.end(),
+        pmuEventsId.aicPmu.begin()));
+    EXPECT_TRUE(std::equal(expectedAivFirstTwoGroups.begin(), expectedAivFirstTwoGroups.end(),
+        pmuEventsId.aivPmu.begin()));
+}
+
+TEST(DeviceTask, LoadPmuVec_App_A6_L2_preserves_read_write_groups) {
+    ProfMetricsAbilityConfig metrics = ProfMetricsAbilityConfig(false);
+    metrics[ProfMetrics::L2_CACHE] = {true};
+    PmuEventsId pmuEventsId;
+    pmuEventsId.LoadPmuVec(metrics, ChipType::ASCEND960, "application");
+
+    const std::vector<uint16_t> expectedAicPmu = {
+        1060, 1061, 1062, 1063, 1064, 1065, 0, 0, 0, 0,
+        1066, 1067, 1068, 1069, 1070, 1071, 0, 0, 0, 0};
+    const std::vector<uint16_t> expectedAivPmu = expectedAicPmu;
+    EXPECT_EQ(expectedAicPmu, pmuEventsId.aicPmu);
+    EXPECT_EQ(expectedAivPmu, pmuEventsId.aivPmu);
+}
+
+TEST(DeviceTask, LoadPmuVec_App_A6_L2_Pipe_RCR_preserves_metric_groups) {
+    ProfMetricsAbilityConfig metrics = ProfMetricsAbilityConfig(false);
+    metrics[ProfMetrics::L2_CACHE] = {true};
+    metrics[ProfMetrics::PIPE_UTILIZATION] = {true};
+    metrics[ProfMetrics::RESOURCE_CONFLICT_RATIO] = {true};
+    PmuEventsId pmuEventsId;
+    pmuEventsId.LoadPmuVec(metrics, ChipType::ASCEND960, "application");
+
+    const auto eventRound = [](const std::vector<uint16_t> &events, uint16_t event) {
+        const auto it = std::find(events.begin(), events.end(), event);
+        EXPECT_NE(events.end(), it);
+        return static_cast<size_t>(std::distance(events.begin(), it)) / PMU_EVENT_MAX_NUM_A5;
+    };
+    const auto expectSameRound = [&eventRound](const std::vector<uint16_t> &events,
+        const std::vector<uint16_t> &group) {
+        const size_t expectedRound = eventRound(events, group.front());
+        for (uint16_t event : group) {
+            EXPECT_EQ(expectedRound, eventRound(events, event)) << "PMU event " << event;
+        }
+    };
+
+    const std::vector<uint16_t> aicReads = {1060, 1061, 1062, 1063, 1064, 1065};
+    const std::vector<uint16_t> aicWrites = {1066, 1067, 1068, 1069, 1070, 1071};
+    expectSameRound(pmuEventsId.aicPmu, aicReads);
+    expectSameRound(pmuEventsId.aicPmu, aicWrites);
+
+    const std::vector<uint16_t> aivReads = {1060, 1061, 1062, 1063, 1064, 1065};
+    const std::vector<uint16_t> aivWrites = {1066, 1067, 1068, 1069, 1070, 1071};
+    const std::vector<uint16_t> aivSfu = {1376, 1377, 1378, 1379};
+    const std::vector<uint16_t> aivBank = {1344, 1366};
+    const std::vector<uint16_t> aivSimd = {1282, 1320};
+    const std::vector<uint16_t> aivSimt = {1284, 1466, 1467, 1468};
+    expectSameRound(pmuEventsId.aivPmu, aivReads);
+    expectSameRound(pmuEventsId.aivPmu, aivWrites);
+    expectSameRound(pmuEventsId.aivPmu, aivSfu);
+    expectSameRound(pmuEventsId.aivPmu, aivBank);
+    expectSameRound(pmuEventsId.aivPmu, aivSimd);
+    expectSameRound(pmuEventsId.aivPmu, aivSimt);
+}
+
+TEST(DeviceTask, LoadPmuVec_App_A6_RCR_events_share_replay_rounds) {
+    ProfMetricsAbilityConfig metrics = ProfMetricsAbilityConfig(false);
+    metrics[ProfMetrics::RESOURCE_CONFLICT_RATIO] = {true};
+    PmuEventsId pmuEventsId;
+    pmuEventsId.LoadPmuVec(metrics, ChipType::ASCEND960, "application");
+
+    const std::vector<uint16_t> expectedAivPmu = {1344, 1366, 1376, 1377, 1378, 1379, 12, 14, 15, 0};
+    ASSERT_EQ(expectedAivPmu, pmuEventsId.aivPmu);
+
+    pmuEventsId.LoadPmuVec(metrics, ChipType::ASCEND960, "kernel");
+    ASSERT_EQ(0, pmuEventsId.aivPmu.size() % PMU_EVENT_MAX_NUM_A5);
+    ASSERT_EQ(60, pmuEventsId.aivPmu.size());
+    const auto event1282 = std::find(pmuEventsId.aivPmu.begin(), pmuEventsId.aivPmu.end(), 1282);
+    const auto event1320 = std::find(pmuEventsId.aivPmu.begin(), pmuEventsId.aivPmu.end(), 1320);
+    ASSERT_NE(pmuEventsId.aivPmu.end(), event1282);
+    ASSERT_NE(pmuEventsId.aivPmu.end(), event1320);
+    ASSERT_EQ((event1282 - pmuEventsId.aivPmu.begin()) / PMU_EVENT_MAX_NUM_A5,
+        (event1320 - pmuEventsId.aivPmu.begin()) / PMU_EVENT_MAX_NUM_A5);
+
+    const auto event1344 = std::find(pmuEventsId.aivPmu.begin(), pmuEventsId.aivPmu.end(), 1344);
+    const auto event1366 = std::find(pmuEventsId.aivPmu.begin(), pmuEventsId.aivPmu.end(), 1366);
+    ASSERT_NE(pmuEventsId.aivPmu.end(), event1344);
+    ASSERT_NE(pmuEventsId.aivPmu.end(), event1366);
+    ASSERT_EQ((event1344 - pmuEventsId.aivPmu.begin()) / PMU_EVENT_MAX_NUM_A5,
+        (event1366 - pmuEventsId.aivPmu.begin()) / PMU_EVENT_MAX_NUM_A5);
+
+    const std::vector<uint16_t> sfuEvents = {1376, 1377, 1378, 1379};
+    const auto sfuRound = [&pmuEventsId](uint16_t event) {
+        const auto it = std::find(pmuEventsId.aivPmu.begin(), pmuEventsId.aivPmu.end(), event);
+        EXPECT_NE(pmuEventsId.aivPmu.end(), it);
+        if (it == pmuEventsId.aivPmu.end()) {
+            return pmuEventsId.aivPmu.size() / PMU_EVENT_MAX_NUM_A5;
+        }
+        return static_cast<size_t>(std::distance(pmuEventsId.aivPmu.begin(), it)) / PMU_EVENT_MAX_NUM_A5;
+    };
+    const size_t expectedSfuRound = sfuRound(sfuEvents.front());
+    for (uint16_t event : sfuEvents) {
+        EXPECT_EQ(expectedSfuRound, sfuRound(event));
+    }
+    EXPECT_EQ(expectedSfuRound,
+        static_cast<size_t>(event1344 - pmuEventsId.aivPmu.begin()) / PMU_EVENT_MAX_NUM_A5);
+}
+
 TEST(DeviceTask, LoadPmuVec_App_310P_replay)
 {
     ProfArgs args;

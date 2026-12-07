@@ -162,7 +162,7 @@ bool HalHelper::IsSupportPlatform(void) const
 bool HalHelper::IsSupportPlatform(ChipType chipType) const
 {
     return chipType == ChipType::ASCEND910B || chipType == ChipType::ASCEND310P || chipType == ChipType::ASCEND310B
-        || chipType == ChipType::ASCEND950;
+        || chipType == ChipType::ASCEND950 || chipType == ChipType::ASCEND960;
 }
 
 bool HalHelper::DcmiInit()

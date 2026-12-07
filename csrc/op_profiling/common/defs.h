@@ -86,6 +86,7 @@ enum class ChipType : uint32_t {
     ASCEND910B,
     ASCEND310B = 7,
     ASCEND950 = 15,
+    ASCEND960 = 16,
     END_TYPE
 };
 
@@ -97,7 +98,8 @@ const std::map<ChipType, ChipProductType> CHIP_ARCHITECTURE_TO_PRODUCT_SERIES{
     {ChipType::ASCEND310P,  ChipProductType::ASCEND310P_SERIES},
     {ChipType::ASCEND910B,  ChipProductType::ASCEND910B_SERIES},
     {ChipType::ASCEND310B,   ChipProductType::ASCEND310B_SERIES},
-    {ChipType::ASCEND950, ChipProductType::ASCEND950_SERIES}
+    {ChipType::ASCEND950, ChipProductType::ASCEND950_SERIES},
+    {ChipType::ASCEND960, ChipProductType::ASCEND960_SERIES}
 };
 
 /// 时间类型
@@ -292,9 +294,9 @@ const MetricEventsMapType AIV_EVENTS_FOR_A5 = {
                                                                    1320, 1466, 1467, 1468}},
     {std::string(Common::MsprofMetrics::ARITHMETIC_UTILIZATION),  {1281, 1282, 1283, 1284}},
     {std::string(Common::MsprofMetrics::L2_CACHE),                {1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071}},
-    {std::string(Common::MsprofMetrics::MEMORY),                  {512, 513, 514, 515, 516, 518, 1058, 1059, 1391,
+    {std::string(Common::MsprofMetrics::MEMORY),                  {512, 513, 514, 515, 516, 518, 1058, 1059,
                                                                    1395, 1396, 1397, 1398, 1400, 1404, 1407, 1408}},
-    {std::string(Common::MsprofMetrics::RESOURCE_CONFLICT_RATIO), {12, 13, 14, 15, 1344, 1366, 1376, 1377, 1378, 1379}},
+    {std::string(Common::MsprofMetrics::RESOURCE_CONFLICT_RATIO), {12, 14, 15, 1344, 1366, 1376, 1377, 1378, 1379}},
     {std::string(Common::MsprofMetrics::MEMORY_L0),               {}},
     {std::string(Common::MsprofMetrics::MEMORY_UB),               {1058, 1059, 1393, 1394, 1397, 1398, 1407, 1408}},
     {std::string(Common::MsprofMetrics::OCCUPANCY),               {1058, 1059, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071, 1466, 1467, 1468}},
@@ -302,10 +304,53 @@ const MetricEventsMapType AIV_EVENTS_FOR_A5 = {
                                                                    1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071}}
 };
 
+const MetricEventsMapType AIC_EVENTS_FOR_A6 = {
+    {std::string(Common::MsprofMetrics::PIPE_UTILIZATION),        {0, 1, 10, 36, 52, 53, 514, 515, 810, 1794, 1812, 1813,
+                                                                   1799, 1058, 1801, 1806, 1804, 1815, 1059}},
+    {std::string(Common::MsprofMetrics::ARITHMETIC_UTILIZATION),  {768, 789, 790, 808, 809, 810}},
+    {std::string(Common::MsprofMetrics::L2_CACHE),                {1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071}},
+    {std::string(Common::MsprofMetrics::MEMORY),                  {512, 513, 514, 515, 1058, 1059,
+                                                                   1792, 1794, 1799, 1801, 1804, 1806, 1815}},
+    {std::string(Common::MsprofMetrics::RESOURCE_CONFLICT_RATIO), {11, 13, 14, 15}},
+    {std::string(Common::MsprofMetrics::MEMORY_L0),               {772, 774, 776, 778, 1795, 1797}},
+    {std::string(Common::MsprofMetrics::MEMORY_UB),               {}},
+};
+
+const MetricEventsMapType AIV_EVENTS_FOR_A6 = {
+    {std::string(Common::MsprofMetrics::PIPE_UTILIZATION),
+        {0, 1, 10, 52, 53, 514, 515, 1281, 1058, 1407, 1408, 1282, 1284, 1320, 1466, 1467, 1468}},
+    {std::string(Common::MsprofMetrics::ARITHMETIC_UTILIZATION), {1281, 1282, 1283, 1284}},
+    {std::string(Common::MsprofMetrics::L2_CACHE),
+        {1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071}},
+    {std::string(Common::MsprofMetrics::MEMORY),
+        {512, 513, 514, 515, 516, 518, 1058, 1059, 1395, 1396, 1397, 1398, 1400, 1404, 1407, 1408}},
+    {std::string(Common::MsprofMetrics::RESOURCE_CONFLICT_RATIO), {12, 14, 15, 1344, 1366, 1376, 1377, 1378, 1379}},
+    {std::string(Common::MsprofMetrics::MEMORY_L0), {}},
+    {std::string(Common::MsprofMetrics::MEMORY_UB), {1058, 1059, 1393, 1394, 1397, 1398, 1407, 1408}},
+};
+
 // Ten pmu numbers for each group, put interdependent numbers together, must contain at least one 0 for pmu=0 is valid.
+const std::vector<uint16_t> REPLAY_AIC_EVENTS_FOR_A6 = {
+    1060, 1061, 1062, 1063, 1064, 1065, 768,  789,  790,  0,
+    1066, 1067, 1068, 1069, 1070, 1071, 512,  513,  1792, 1813,
+    52,   53,   772,  774,  776,  778,  1058, 1059, 0,    0,
+    1795, 1797, 1799, 1801, 1804, 1806, 1815, 0,    0,    0,
+    10,   11,   13,   14,   15,   36,   0,    0,    0,    0,
+    1,    514,  515,  808,  809,  810,  1794, 1812, 0,    0
+};
+
+const std::vector<uint16_t> REPLAY_AIV_EVENTS_FOR_A6 = {
+    1060, 1061, 1062, 1063, 1064, 1065, 512,  513,  0,    0,
+    1066, 1067, 1068, 1069, 1070, 1071, 52,   53,   0,    0,
+    516,  518,  1344, 1366, 1376, 1377, 1378, 1379, 1393, 1394,
+    1395, 1396, 1397, 1398, 1400, 1404, 1407, 1408, 1058, 1059,
+    1,    10,    12,   14,   15,   0,    0,    0,    0,    0,
+    514,  515,  1281, 1282, 1283, 1284, 1320, 1466, 1467, 1468,
+};
+
 const std::vector<uint16_t> REPLAY_AIC_EVENTS_FOR_A5 = {
-    1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069,
-    1070, 1071, 512,  513,  768,  789,  790,  1792, 1813, 0,
+    1060, 1061, 1062, 1063, 1064, 1065, 768,  789,  790,  0,
+    1066, 1067, 1068, 1069, 1070, 1071, 512,  513,  1792, 1813,
     52,   53,   772,  774,  776,  778,  1058, 1059, 0,    0,
     1795, 1797, 1799, 1801, 1804, 1806, 1815, 0,    0,    0,
     10,   11,   13,   14,   15,   36,   0,    0,    0,    0,
@@ -313,11 +358,11 @@ const std::vector<uint16_t> REPLAY_AIC_EVENTS_FOR_A5 = {
 };
 
 const std::vector<uint16_t> REPLAY_AIV_EVENTS_FOR_A5 = {
-    1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069,
-    1070, 1071, 512,  513,  1344, 1366, 1376, 1377, 1378, 1379,
-    52,   53,   516,  518,  1058, 1059, 1391, 1393, 1394, 0,
-    1395, 1396, 1397, 1398, 1400, 1404, 1407, 1408, 0,    0,
-    1,    10,   12,   14,   15,   0,    0,    0,    0,    0,
+    1060, 1061, 1062, 1063, 1064, 1065, 512,  513,  0,    0,
+    1066, 1067, 1068, 1069, 1070, 1071, 52,   53,   0,    0,
+    516,  518,  1344, 1366, 1376, 1377, 1378, 1379, 1393, 1394,
+    1395, 1396, 1397, 1398, 1400, 1404, 1407, 1408, 1058, 1059,
+    1,    10,    12,   14,   15,   0,    0,    0,    0,    0,
     514,  515,  1281, 1282, 1283, 1284, 1320, 1466, 1467, 1468,
 };
 

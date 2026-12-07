@@ -63,6 +63,8 @@ using nlohmann::json;
 namespace {
 constexpr size_t TEST_PC_SAMPLING_DATA_LEN = 16;
 constexpr size_t TEST_PC_SAMPLING_CHUNK_SIZE = sizeof(InstrProfHeadInfo) + DATA_BUFFER_SIZE;
+using A6PmuCounters = std::array<uint64_t, 10>;
+const std::array<uint16_t, 10> A6PmuEvents = {0, 1344, 1282, 1366, 1376, 1377, 1378, 1379, 1284, 1320};
 
 void WritePcSamplingChunk(std::ofstream &file, const InstrProfHeadInfo &headInfo,
                           const std::vector<std::array<uint8_t, TEST_PC_SAMPLING_DATA_LEN>> &records)
@@ -87,6 +89,125 @@ std::array<uint8_t, TEST_PC_SAMPLING_DATA_LEN> BuildPcSamplingRecord(uint32_t pc
     record[2] = static_cast<uint8_t>((pcBase >> 16) & 0xFF);
     std::copy(states.begin(), states.end(), record.begin() + 3);
     return record;
+}
+
+std::vector<char> BuildA6PmuRecord(bool isCube, uint8_t coreId, uint16_t subBlockId, uint16_t blockId,
+                                   const A6PmuCounters &pmuCounters)
+{
+    constexpr size_t recordSize = 128;
+    constexpr size_t headerOffset = 0;
+    constexpr size_t totalCyclesOffset = 8;
+    constexpr size_t contextOffset = 16;
+    constexpr size_t blockIdOffset = 18;
+    constexpr size_t coreTypeOffset = 20;
+    constexpr size_t coreIdOffset = 21;
+    constexpr size_t subBlockIdOffset = 22;
+    constexpr size_t counterOffset = 32;
+    constexpr size_t startTimeOffset = 112;
+    constexpr size_t endTimeOffset = 120;
+    std::vector<char> record(recordSize, 0);
+    auto writeLittleEndian = [&record](size_t offset, uint64_t value, size_t width) {
+        for (size_t i = 0; i < width; ++i) {
+            record[offset + i] = static_cast<char>((value >> (i * 8U)) & 0xFFU);
+        }
+    };
+    writeLittleEndian(headerOffset, FUNC_TYPE_BLOCK_PMU, sizeof(uint16_t));
+    writeLittleEndian(totalCyclesOffset, 1200, sizeof(uint64_t));
+    writeLittleEndian(contextOffset, 0xD00E, sizeof(uint16_t));
+    writeLittleEndian(blockIdOffset, blockId, sizeof(uint16_t));
+    record[coreTypeOffset] = static_cast<char>(isCube ? 0 : 1);
+    record[coreIdOffset] = static_cast<char>(coreId);
+    writeLittleEndian(subBlockIdOffset, subBlockId, sizeof(uint16_t));
+    for (size_t i = 0; i < pmuCounters.size(); ++i) {
+        writeLittleEndian(counterOffset + i * sizeof(uint64_t), pmuCounters[i], sizeof(uint64_t));
+    }
+    writeLittleEndian(startTimeOffset, 100, sizeof(uint64_t));
+    writeLittleEndian(endTimeOffset, 200, sizeof(uint64_t));
+    return record;
+}
+
+std::vector<std::string> SplitCsvCells(const std::string &line) {
+    std::vector<std::string> cells;
+    size_t start = 0;
+    while (start <= line.size()) {
+        const size_t delimiter = line.find(',', start);
+        if (delimiter == std::string::npos) {
+            cells.emplace_back(line.substr(start));
+            break;
+        }
+        cells.emplace_back(line.substr(start, delimiter - start));
+        start = delimiter + 1;
+    }
+    return cells;
+}
+
+bool ReadCsvHeaderAndFirstRow(
+    const std::string &filePath, std::vector<std::string> &headers, std::vector<std::string> &values) {
+    std::ifstream csv(filePath);
+    std::string headerLine;
+    std::string valueLine;
+    if (!csv.is_open() || !std::getline(csv, headerLine) || !std::getline(csv, valueLine)) {
+        return false;
+    }
+    headers = SplitCsvCells(headerLine);
+    values = SplitCsvCells(valueLine);
+    return headers.size() == values.size();
+}
+
+std::vector<uint64_t> GetA6PmuValues(const std::vector<char> &record)
+{
+    FftsBlockBean fftsBlockBean(ChipProductType::ASCEND960_SERIES, record);
+    return fftsBlockBean.GetPmuValues();
+}
+
+SplitBlockPmuData BuildA6VectorRound(uint64_t totalCycles, PmuEventValueMapType pmuEventValueMap) {
+    return {pmuEventValueMap, Common::OpType::VECTOR, totalCycles, 12, "vector5", 9, 100, 200};
+}
+
+bool SaveA6ResourceConflictCsv(const std::string &outputPath, const std::string &timestamp,
+    DataHandlerOf91095 &handler, std::vector<std::string> &headers, std::vector<std::string> &values) {
+    handler.curFreq_ = -1;
+    handler.aicoreFreq_ = DefaultDeviceInfoForA6.aicoreFreq;
+    handler.profilingFileTimeStamp_ = timestamp;
+    ParserConfig config{};
+    config.outputPath = outputPath;
+    config.aivCalMetricItems = {
+        "aiv_time(us)", "aiv_total_cycles", "aiv_vec_bank_cflt_ratio", "aiv_vec_sfu_cflt_ratio"};
+    Common::ProfMetricsAbilityConfig metrics(false);
+    metrics[Common::ProfMetrics::RESOURCE_CONFLICT_RATIO] = {true};
+    std::map<uint64_t, std::map<std::string, uint64_t>> dbiMap;
+    if (!handler.CalMetrics(config, metrics, dbiMap)) {
+        return false;
+    }
+    return ReadCsvHeaderAndFirstRow(
+        Utility::JoinPath({outputPath, "ResourceConflictRatio_" + timestamp + ".csv"}), headers, values);
+}
+
+bool SaveA6PipeUtilizationCsv(const std::string &outputPath, const std::string &timestamp,
+    DataHandlerOf91095 &handler, std::vector<std::string> &headers, std::vector<std::string> &values) {
+    handler.curFreq_ = -1;
+    handler.aicoreFreq_ = DefaultDeviceInfoForA6.aicoreFreq;
+    handler.profilingFileTimeStamp_ = timestamp;
+    ParserConfig config{};
+    config.outputPath = outputPath;
+    config.aivCalMetricItems = {"aiv_simd_instructions", "aiv_simd_instruction_per_cycle"};
+    Common::ProfMetricsAbilityConfig metrics(false);
+    metrics[Common::ProfMetrics::PIPE_UTILIZATION] = {true};
+    std::map<uint64_t, std::map<std::string, uint64_t>> dbiMap;
+    if (!handler.CalMetrics(config, metrics, dbiMap)) {
+        return false;
+    }
+    return ReadCsvHeaderAndFirstRow(
+        Utility::JoinPath({outputPath, "PipeUtilization_" + timestamp + ".csv"}), headers, values);
+}
+
+bool SaveA6ResourceConflictCsv(const std::string &outputPath, const std::string &timestamp,
+    const std::vector<SplitBlockPmuData> &rounds, std::vector<std::string> &headers, std::vector<std::string> &values) {
+    DataHandlerOf91095 handler(Common::ChipType::ASCEND960, DefaultDeviceInfoForA6);
+    for (SplitBlockPmuData round : rounds) {
+        handler.MergeTotalPmuData(round);
+    }
+    return SaveA6ResourceConflictCsv(outputPath, timestamp, handler, headers, values);
 }
 }
 
@@ -3555,4 +3676,140 @@ TEST_F(TimelineSummaryTest, explicit_biu_input_expect_aicore_frequency_without_c
     EXPECT_EQ(parser->timelineInputsByPath_.at("device0/kernel/0").cycleFreq, 1650);
     EXPECT_FALSE(parser->timelineInputsByPath_.at("device0/kernel/0").timeline.isCommunication);
     EXPECT_TRUE(parser->timelineInputs_.empty());
+}
+
+TEST(DataHandlerOf91095, ParseProfBin_a6_cube_event_zero_counter) {
+    constexpr uint16_t blockId = 12;
+    constexpr uint16_t subBlockId = 3;
+    constexpr uint64_t event0Counter = 0x123456789ABCDEF0ULL;
+    const A6PmuCounters pmuCounters = {event0Counter, 21, 22, 23, 24, 25, 26, 27, 28, 29};
+    const std::vector<char> record = BuildA6PmuRecord(true, 7, subBlockId, blockId, pmuCounters);
+    const std::vector<uint64_t> pmuValues = GetA6PmuValues(record);
+    ASSERT_EQ(pmuValues.size(), pmuCounters.size());
+    for (size_t i = 0; i < pmuCounters.size(); ++i) {
+        EXPECT_EQ(pmuValues[i], pmuCounters[i]);
+    }
+    ProfBinInfo binInfo;
+    binInfo.aicEvents.assign(A6PmuEvents.begin(), A6PmuEvents.end());
+    DataHandlerOf91095 handler(Common::ChipType::ASCEND960, DefaultDeviceInfoForA6);
+
+    handler.ParseProfBin(record, record.size(), binInfo);
+    EXPECT_EQ(handler.GetOpType(), std::string(Common::OpType::CUBE));
+
+    const BlockPmuMapType totalPmuData = handler.GetTotalPmuData();
+    const BlockIDPairType key{blockId, Common::OpType::CUBE + std::to_string(subBlockId)};
+    ASSERT_EQ(totalPmuData.size(), 1U);
+    ASSERT_NE(totalPmuData.find(key), totalPmuData.end());
+    EXPECT_EQ(totalPmuData.at(key).blockType, std::string(Common::OpType::CUBE));
+    for (size_t i = 0; i < A6PmuEvents.size(); ++i) {
+        ASSERT_NE(totalPmuData.at(key).pmuEventValueMap.find(A6PmuEvents[i]),
+            totalPmuData.at(key).pmuEventValueMap.end());
+        EXPECT_EQ(totalPmuData.at(key).pmuEventValueMap.at(A6PmuEvents[i]), pmuCounters[i]);
+    }
+    EXPECT_EQ(totalPmuData.at(key).totalCycles, 1200U);
+    EXPECT_EQ(totalPmuData.at(key).systemTime.first, 100U);
+    EXPECT_EQ(totalPmuData.at(key).systemTime.second, 200U);
+    const std::vector<std::pair<uint16_t, uint16_t>> expectedBlockCore = {{blockId, 7}};
+    EXPECT_EQ(handler.GetBlockIdCoreIdPairVec(), expectedBlockCore);
+}
+
+TEST(DataHandlerOf91095, ParseProfBin_a6_vector_event_zero_counter) {
+    constexpr uint16_t blockId = 21;
+    constexpr uint16_t subBlockId = 5;
+    constexpr uint64_t event0Counter = 0xFEDCBA9876543210ULL;
+    const A6PmuCounters pmuCounters = {event0Counter, 30, 40, 50, 51, 52, 53, 54, 55, 20};
+    const std::vector<char> record = BuildA6PmuRecord(false, 9, subBlockId, blockId, pmuCounters);
+    const std::vector<uint64_t> pmuValues = GetA6PmuValues(record);
+    ASSERT_EQ(pmuValues.size(), pmuCounters.size());
+    for (size_t i = 0; i < pmuCounters.size(); ++i) {
+        EXPECT_EQ(pmuValues[i], pmuCounters[i]);
+    }
+    ProfBinInfo binInfo;
+    binInfo.aivEvents.assign(A6PmuEvents.begin(), A6PmuEvents.end());
+    DataHandlerOf91095 handler(Common::ChipType::ASCEND960, DefaultDeviceInfoForA6);
+
+    handler.ParseProfBin(record, record.size(), binInfo);
+    EXPECT_EQ(handler.GetOpType(), std::string(Common::OpType::VECTOR));
+
+    const BlockPmuMapType totalPmuData = handler.GetTotalPmuData();
+    const BlockIDPairType key{blockId, Common::OpType::VECTOR + std::to_string(subBlockId)};
+    ASSERT_EQ(totalPmuData.size(), 1U);
+    ASSERT_NE(totalPmuData.find(key), totalPmuData.end());
+    EXPECT_EQ(totalPmuData.at(key).blockType, std::string(Common::OpType::VECTOR));
+    for (size_t i = 0; i < A6PmuEvents.size(); ++i) {
+        ASSERT_NE(totalPmuData.at(key).pmuEventValueMap.find(A6PmuEvents[i]),
+            totalPmuData.at(key).pmuEventValueMap.end());
+        EXPECT_EQ(totalPmuData.at(key).pmuEventValueMap.at(A6PmuEvents[i]), pmuCounters[i]);
+    }
+    EXPECT_EQ(totalPmuData.at(key).totalCycles, 1200U);
+    EXPECT_EQ(totalPmuData.at(key).systemTime.first, 100U);
+    EXPECT_EQ(totalPmuData.at(key).systemTime.second, 200U);
+    const std::vector<std::pair<uint16_t, uint16_t>> expectedBlockCore = {{blockId, 9}};
+    EXPECT_EQ(handler.GetBlockIdCoreIdPairVec(), expectedBlockCore);
+
+    char directory[] = "/tmp/msopprof_a6_parsed_conflict_XXXXXX";
+    const char *created = mkdtemp(directory);
+    ASSERT_NE(created, nullptr);
+    const std::string outputPath(created);
+    std::vector<std::string> headers;
+    std::vector<std::string> values;
+    ASSERT_TRUE(SaveA6ResourceConflictCsv(outputPath, "parsed_pmu", handler, headers, values));
+    const auto metricValue = [&headers, &values](const std::string &metric) {
+        const auto it = std::find(headers.begin(), headers.end(), metric);
+        return it == headers.end() ? std::string() : values.at(static_cast<size_t>(it - headers.begin()));
+    };
+    EXPECT_EQ(metricValue("aiv_vec_bank_cflt_ratio"), "0.066667");
+    EXPECT_EQ(metricValue("aiv_vec_sfu_cflt_ratio"), "0.175000");
+
+    ASSERT_TRUE(SaveA6PipeUtilizationCsv(outputPath, "parsed_pipe", handler, headers, values));
+    EXPECT_EQ(metricValue("aiv_simd_instructions"), "20");
+    EXPECT_EQ(metricValue("aiv_simd_instruction_per_cycle"), "0.500000");
+    RemoveAll(outputPath);
+}
+
+TEST(DeviceTest, A6_resource_conflict_csv_uses_last_round_cycles) {
+    char directory[] = "/tmp/msopprof_a6_conflict_XXXXXX";
+    const char *created = mkdtemp(directory);
+    ASSERT_NE(created, nullptr);
+    const std::string outputPath(created);
+    const auto valueFor = [](const std::vector<std::string> &headers, const std::vector<std::string> &values,
+                              const std::string &metric) {
+        const auto it = std::find(headers.begin(), headers.end(), metric);
+        return it == headers.end() ? std::string() : values.at(static_cast<size_t>(it - headers.begin()));
+    };
+
+    std::vector<std::string> headers;
+    std::vector<std::string> values;
+    ASSERT_TRUE(SaveA6ResourceConflictCsv(outputPath, "multi_round",
+        {BuildA6VectorRound(100, {{1344, 30}, {1366, 50}, {1376, 1}, {1377, 2}, {1378, 3}, {1379, 4}}),
+            BuildA6VectorRound(200, {{1344, 900}, {1366, 900}, {1376, 100}, {1377, 100}, {1378, 100}, {1379, 100}})},
+        headers, values));
+    EXPECT_EQ(valueFor(headers, values, "aiv_vec_bank_cflt_ratio"), "0.400000");
+    EXPECT_EQ(valueFor(headers, values, "aiv_vec_sfu_cflt_ratio"), "0.050000");
+    EXPECT_EQ(valueFor(headers, values, "aiv_total_cycles"), "200");
+    EXPECT_EQ(valueFor(headers, values, "aiv_time(us)"), "0.111111");
+
+    struct PartialCounterCase {
+        std::string name;
+        PmuEventValueMapType counters;
+        std::string expectedMetric;
+        std::string expectedValue;
+    };
+    const std::vector<PartialCounterCase> partialCounterCases = {
+        {"missing_1344", {{1366, 50}, {1282, 40}, {1320, 20}}, "aiv_vec_bank_cflt_ratio", "0.500000"},
+        {"missing_1366", {{1344, 30}, {1282, 40}, {1320, 20}}, "aiv_vec_bank_cflt_ratio", "0.300000"},
+        {"partial_sfu", {{1344, 30}, {1366, 50}, {1376, 10}, {1378, 20}}, "aiv_vec_sfu_cflt_ratio", "0.300000"},
+    };
+    for (const auto &testCase : partialCounterCases) {
+        ASSERT_TRUE(SaveA6ResourceConflictCsv(
+            outputPath, testCase.name, {BuildA6VectorRound(100, testCase.counters)}, headers, values));
+        EXPECT_EQ(valueFor(headers, values, testCase.expectedMetric), testCase.expectedValue);
+    }
+
+    ASSERT_TRUE(SaveA6ResourceConflictCsv(outputPath, "zero_counters",
+        {BuildA6VectorRound(100, {{1344, 0}, {1366, 0}, {1376, 0}, {1377, 0}, {1378, 0}, {1379, 0}})},
+        headers, values));
+    EXPECT_EQ(valueFor(headers, values, "aiv_vec_bank_cflt_ratio"), "0.000000");
+    EXPECT_EQ(valueFor(headers, values, "aiv_vec_sfu_cflt_ratio"), "0.000000");
+    RemoveAll(outputPath);
 }

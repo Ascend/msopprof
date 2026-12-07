@@ -332,6 +332,9 @@ const std::vector<uint16_t> GetEventsByType(const ChipType &chipType, const std:
     if (chipType == ChipType::ASCEND950) {
         return blockType.find("cube") != std::string::npos ? REPLAY_AIC_EVENTS_FOR_A5 : REPLAY_AIV_EVENTS_FOR_A5;
     }
+    if (chipType == ChipType::ASCEND960) {
+        return blockType.find("cube") != std::string::npos ? REPLAY_AIC_EVENTS_FOR_A6 : REPLAY_AIV_EVENTS_FOR_A6;
+    }
     return {};
 }
 
@@ -525,10 +528,10 @@ std::vector<uint16_t> PmuEventsId::GetSortedEventsByMetrics(
     // default ASCEND910B
     uint32_t eventMaxNum = EVENT_MAX_NUM;
     uint32_t pmuMaxNum = PMU_EVENT_MAX_NUM;
-    if (chipType == ChipType::ASCEND950) {
+    if (chipType == ChipType::ASCEND950 || chipType == ChipType::ASCEND960) {
         eventMaxNum = EVENT_MAX_NUM_A5;
         pmuMaxNum = PMU_EVENT_MAX_NUM_A5;
-        // A5下pmu=0为有效数据，当出现时不能放置每轮重放的第一个pmu
+        // A5/A6下pmu=0为有效数据，当出现时不能放置每轮重放的第一个pmu
         auto it = std::find(eventVec.begin(), eventVec.end(), 0);
         if (it != eventVec.end()) {
             isAddZero = true;
@@ -584,6 +587,9 @@ void PmuEventsId::LoadPmuVec(const ProfMetricsAbilityConfig &metrics, ChipType c
     if (chipType == ChipType::ASCEND950) {
         aicMetricEventsMap = AIC_EVENTS_FOR_A5;
         aivMetricEventsMap = AIV_EVENTS_FOR_A5;
+    } else if (chipType == ChipType::ASCEND960) {
+        aicMetricEventsMap = AIC_EVENTS_FOR_A6;
+        aivMetricEventsMap = AIV_EVENTS_FOR_A6;
     }
     if (replayMode == "kernel" || replayMode == "range" || metrics.HasEnabledAllPmu()) {
         aicPmu = aicTotalEvents;

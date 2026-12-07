@@ -1019,6 +1019,28 @@ TEST(ArgChecker, test_CheckAicMetrics_device_expect_return_true)
     GlobalMockObject::verify();
 }
 
+TEST(ArgChecker, test_CheckAicMetrics_device_a6_supports_core_metrics) {
+    GlobalMockObject::verify();
+    ArgChecker checker("");
+    Common::ProfArgs args;
+    args.runMode = "device";
+    std::string msg;
+    MOCKER(&Common::HalHelper::GetPlatformType)
+        .stubs()
+        .will(returnValue(Common::ChipType::ASCEND960));
+
+    const std::vector<std::string> supportedMetrics = {
+        Common::MsprofMetrics::BASIC_INFO,
+    };
+    for (const std::string &metric : supportedMetrics) {
+        SCOPED_TRACE(metric);
+        args.argAicMetrics.metricVec = {metric};
+        EXPECT_TRUE(checker.CheckAicMetrics(args, msg));
+    }
+
+    GlobalMockObject::verify();
+}
+
 /**
 * |  用例集  | ArgChecker
 * | 测试函数 | CheckAicMetrics

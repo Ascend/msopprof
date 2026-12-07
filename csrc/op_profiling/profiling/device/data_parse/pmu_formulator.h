@@ -275,7 +275,9 @@ const std::map<std::string, CalInfo> FormulaFor310P = {
     {"aic_vec_mte_cflt_ratio", {{103}, {}, FuncType::RATIO}},
 };
 
-const std::map<std::string, std::function<std::string(const CalculateParams &params)>> FormulaForA5 {
+using FormulaMap = std::map<std::string, std::function<std::string(const CalculateParams &params)>>;
+
+const FormulaMap FormulaForA5 {
     {"aic_time(us)", [](const CalculateParams &params) {
         return Ratio(params.totalCycles, params.frequency);}},
     {"aic_total_cycles", [](const CalculateParams &params) {
@@ -560,6 +562,22 @@ const std::map<std::string, std::function<std::string(const CalculateParams &par
         return Ratio(params.pmuMap.At(15), params.totalCycles);}},
 };
 
+const FormulaMap FormulaForA6 = [] {
+    auto formula = FormulaForA5;
+    const std::vector<std::string> a5OnlyItems = {
+        "aiv_vec_stu_cflt_ratio",
+        "aiv_vec_ldu_cflt_ratio",
+    };
+    for (const auto &item : a5OnlyItems) {
+        formula.erase(item);
+    }
+    formula["aiv_vec_bank_cflt_ratio"] = [](const CalculateParams &params) -> std::string {
+        uint64_t val =
+            Utility::SafeAddAll<uint64_t>({params.pmuMap.At(1344), params.pmuMap.At(1366)}, "a6 bank cflt");
+        return Ratio(val, params.totalCycles);
+    };
+    return formula;
+}();
 // metric names do not start with aic/aiv
 const std::vector<std::string> ExtraAicMetricItems = {
     "read_main_memory_datas(KB)", "write_main_memory_datas(KB)", "GM_to_L1_datas(KB)", "GM_to_L1_bw_usage_rate(%)",

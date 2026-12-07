@@ -373,9 +373,10 @@ bool DataHandler::CalMetrics(const ParserConfig &config, const Common::ProfMetri
     std::map<uint64_t, std::map<std::string, uint64_t>> &dbiMap)
 {
     vector<map<string, string>> totalCalValues;
-    bool useA5Formula = SOC_STRING_TO_CHIP_PRODUCT.find(socVersion_) != SOC_STRING_TO_CHIP_PRODUCT.end() &&
+    const bool useA5Formula = chipType_ == Common::ChipType::ASCEND960 ||
+                        (SOC_STRING_TO_CHIP_PRODUCT.find(socVersion_) != SOC_STRING_TO_CHIP_PRODUCT.end() &&
                         IsChipSeriesTypeValid(SOC_STRING_TO_CHIP_PRODUCT.at(socVersion_),
-                        ChipProductType::ASCEND950_SERIES);
+                        ChipProductType::ASCEND950_SERIES));
 
     for (const auto &pair: totalPmuData_) {
         int64_t calFreq = (curFreq_ != -1) ? curFreq_ : aicoreFreq_;
@@ -389,20 +390,19 @@ bool DataHandler::CalMetrics(const ParserConfig &config, const Common::ProfMetri
         Calculate cal(pair.second.pmuEventValueMap, pair.second.totalCycles, {chipType_, calFreq,
             aiCoreNum_, blockDim_, socVersion_}, calDuration);
         map<string, string> metricValues;
-        PmuMap pmuMap(cal.pmuEventValueMap_);
         CalculateParams params;
         params.totalCycles = pair.second.totalCycles;
         params.frequency = frequency;
         params.duration = calDurationA5;
         params.socVersion = socVersion_;
-        params.pmuMap = pmuMap;
+        params.pmuMap = PmuMap(cal.pmuEventValueMap_);
 
         if (useA5Formula) {
             if (pair.second.blockType == OpType::CUBE) {
-                metricValues = CalMetricItems(params, config.aicCalMetricItems, formulaOfA5_);
+                metricValues = CalMetricItems(params, config.aicCalMetricItems, formula_);
             } else {
                 PrepareDbiParams(params, pair.first.first, pair.first.second);
-                metricValues = CalMetricItems(params, config.aivCalMetricItems, formulaOfA5_);
+                metricValues = CalMetricItems(params, config.aivCalMetricItems, formula_);
             }
         } else {
             if (pair.second.blockType == OpType::CUBE) {
@@ -457,11 +457,12 @@ bool DataHandler::SaveMetrics(const std::string &outputPath, const Common::ProfM
 void DataHandler::MergeTotalPmuData(SplitBlockPmuData &blockData)
 {
     BlockIDPairType key(blockData.blockId, blockData.subBlockId);
-    totalPmuData_[key].blockType = blockData.blockType;
+    BlockProfBinData &totalData = totalPmuData_[key];
+    totalData.blockType = blockData.blockType;
     // 使用最后1次重放的totalCycles计算aic_time/aiv_time
-    totalPmuData_[key].totalCycles = blockData.totalCycles;
-    totalPmuData_[key].pmuEventValueMap.insert(blockData.pmuEventValueMap.begin(), blockData.pmuEventValueMap.end());
-    totalPmuData_[key].systemTime = {blockData.startSystemTime, blockData.endSystemTime};
+    totalData.totalCycles = blockData.totalCycles;
+    totalData.pmuEventValueMap.insert(blockData.pmuEventValueMap.begin(), blockData.pmuEventValueMap.end());
+    totalData.systemTime = {blockData.startSystemTime, blockData.endSystemTime};
 }
 
 bool DataHandler::HandlePmuData(const std::string &outputPath, const std::map<std::string, ProfBinInfo, FileNameCompare> &profBinMap,
@@ -1069,10 +1070,11 @@ void DataHandlerOf91095::ParseProfBin(const std::vector<char> &binData, const si
     const ProfBinInfo &binInfo)
 {
     blockIdCoreIdPairVec_.clear();
+    const ChipProductType chipProductType = CHIP_ARCHITECTURE_TO_PRODUCT_SERIES.at(chipType_);
     std::size_t droppedByStream = 0;
     for (size_t i = 0; i + FFTS_LENGTH <= fileSize; i = i + FFTS_LENGTH) {
         vector<char> splitBinData{&binData[i], &binData[i] + FFTS_LENGTH};
-        FftsBlockBean fftsBlockBean(ChipProductType::ASCEND950_SERIES, splitBinData);
+        FftsBlockBean fftsBlockBean(chipProductType, splitBinData);
         if (fftsBlockBean.GetFuncType() != FUNC_TYPE_BLOCK_PMU) {
             continue;
         }
@@ -1097,12 +1099,13 @@ void DataHandlerOf91095::ParseProfBin(const std::vector<char> &binData, const si
 void DataHandlerOf91095::ParseDurationBin(const std::string &outputPath, const std::vector<char> &binData,
     const size_t &fileSize, uint64_t &startTime, uint64_t &endTime)
 {
+    const ChipProductType chipProductType = CHIP_ARCHITECTURE_TO_PRODUCT_SERIES.at(chipType_);
     std::size_t droppedByStream = 0;
     std::size_t keptByStream = 0;
     for (size_t i = 0; i + ACSQ_LENGTH_A5 <= fileSize;
          i = i + ACSQ_LENGTH_A5) { // 这里的start和end存的是aicore的起止时间
         vector<char> splitBinData{&binData[i], &binData[i] + ACSQ_LENGTH_A5};
-        AcsqBean acsqBean(ChipProductType::ASCEND950_SERIES, splitBinData);
+        AcsqBean acsqBean(chipProductType, splitBinData);
         if (IsFilteredByStream(acsqBean.GetStreamId())) {
             ++droppedByStream;
             continue;
