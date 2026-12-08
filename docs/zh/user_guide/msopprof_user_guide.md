@@ -184,7 +184,7 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
         msopprof --config=./add_test.json --aic-metrics=<select_metrics> --output=./output_data
         ```
 
-3. 命令完成后，会在默认路径或指定的“--output”目录下生成以“OPPROF_{timestamp}{random_seq}”命名的文件夹，在`--aic-metrics`全部开启时，结构示例如下：
+3. 命令完成后，会在默认路径或指定的“--output”目录下生成以“OPPROF_{timestamp}_{random}”命名的文件夹，在`--aic-metrics`全部开启时，结构示例如下：
 
     - 采集多卡多算子的场景。
 
@@ -194,7 +194,7 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
         > - xxx_yyy.csv中的xxx代表该算子生成的指标种类名，例如L2Cache，具体指标种类可参考[**表 4**  msOpProf模式文件介绍](#msOpProf模式文件介绍)中的csv文件介绍。
 
         ```text
-        └──OPPROF_{timestamp}_XXX
+        └──OPPROF_{timestamp}_{random}
         ├── summary
         │ ├── summary.csv
         │ └── <合并流水目录>           // 仅在存在多卡合并流水图时生成，命名规则参见“多卡流水图合并”章节
@@ -224,7 +224,7 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
     - 采集单卡多算子场景。
 
         ```text
-        └── OPPROF_{timestamp}_XXX
+        └── OPPROF_{timestamp}_{random}
         ├── summary
         │ └── summary.csv
         ├── OpName0                  // OpName0为采集算子名称
@@ -246,7 +246,7 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
     - 采集单卡单算子场景。
 
         ```text
-        OPPROF_{timestamp}_XXX
+        OPPROF_{timestamp}_{random}
         ├── dump
         ├── ArithmeticUtilization.csv
         ├── L2Cache.csv
