@@ -39,7 +39,7 @@ After you enter the interactive container shell opened by `ctr_in.py`, run the f
 
 ```bash
 cd ~
-git clone https://gitcode.com/Ascend/msopprof.git
+git clone https://gitcode.com/Ascend/msopprof.git -b 26.3.0
 ```
 
 #### 2.3.2 Compilation
@@ -115,7 +115,7 @@ You can uninstall the tool using the following steps:
 1. Download the script.
 
    ```bash
-   curl -O https://inst.obs.cn-north-4.myhuaweicloud.com/26.2.0/ms_install.py
+   curl -O https://inst.obs.cn-north-4.myhuaweicloud.com/26.3.0/ms_install.py
    ```
 
    > [!NOTE]
@@ -141,4 +141,4 @@ You can uninstall the tool using the following steps:
 
 The upgrade process follows the "uninstall before install" approach. Run the installation command directly, and the tool automatically uninstalls the old version and guides you through the overwrite installation.
 
-You can run the `msopprof --version` command to check the version information of the current environment, and then select the version to upgrade to. Pay attention to the version compatibility when upgrading. See the [Release Notes](https://gitcode.com/Ascend/release-management/blob/master/MindStudio/master/release_notes.md) for details.
+You can run the `msopprof --version` command to check the version information of the current environment, and then select the version to upgrade to. Pay attention to the version compatibility when upgrading. See the [Release Notes](https://gitcode.com/Ascend/release-management/blob/master/MindStudio/26.3.0/release_notes_en.md) for details.

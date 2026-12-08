@@ -260,7 +260,7 @@
 
 **mstx接口简介**
 
-mstx接口是MindStudio提供的一个性能分析接口，它允许用户在应用程序中插入特定的标记，以便在性能分析时能够更精确地定位关键代码区域，具体接口明细请参见[**表 1**  C/C++ mstx接口列表](#C-mstx接口列表)和[**表 2**  Python mstx接口列表](#Python-mstx接口列表)。具体接口的使用情况请参考《[MindStudio Tools Extension Library接口文档](https://gitcode.com/Ascend/mstx/blob/master/docs/zh/api_reference/README.md)》。
+mstx接口是MindStudio提供的一个性能分析接口，它允许用户在应用程序中插入特定的标记，以便在性能分析时能够更精确地定位关键代码区域，具体接口明细请参见[**表 1**  C/C++ mstx接口列表](#C-mstx接口列表)和[**表 2**  Python mstx接口列表](#Python-mstx接口列表)。具体接口的使用情况请参考《[MindStudio Tools Extension Library接口文档](https://gitcode.com/Ascend/mstx/blob/26.3.0/docs/zh/api_reference/README.md)》。
 
 **表 1**  C/C++ mstx接口列表<a id="C-mstx接口列表"></a>
 

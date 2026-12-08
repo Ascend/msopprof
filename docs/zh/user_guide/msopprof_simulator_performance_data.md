@@ -85,7 +85,7 @@ OPPROF_{timestamp}_XXX
 
 ![](../figures/msopprof-simulator源码界面.png "算子代码热点图")
 
-关于MindStudio Insight的导入操作，请参见《MindStudio Insight用户指南》的"[导入性能数据](https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/user_guide/basic_operations.md#%E5%AF%BC%E5%85%A5%E6%95%B0%E6%8D%AE)"章节。
+关于MindStudio Insight的导入操作，请参见《MindStudio Insight用户指南》的"[导入性能数据](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/zh/user_guide/basic_operations.md#%E5%AF%BC%E5%85%A5%E6%95%B0%E6%8D%AE)"章节。
 
 ---
 
@@ -108,4 +108,4 @@ OPPROF_{timestamp}_XXX
 > 
 > - 单核的`trace.json`文件仅展示该核的指令流水。
 > - 汇总的`trace.json`文件展示所有核的指令流水汇总。
-> - 若用户仅需关注部分算子性能，可在单核内调用`TRACE_START`和`TRACE_STOP`接口，并在编译配置文件中添加`-DASCENDC_TRACE_ON`，即可生成指定范围内的流水图信息。具体可参见《Ascend C算子开发接口》中的“调测接口”章节的[TRACE_START](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/api/Utils-API/%E8%B0%83%E6%B5%8B%E6%8E%A5%E5%8F%A3/TRACE_START.md)和[TRACE_STOP](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/api/Utils-API/%E8%B0%83%E6%B5%8B%E6%8E%A5%E5%8F%A3/TRACE_STOP.md)接口。
+> - 若用户仅需关注部分算子性能，可在单核内调用`TRACE_START`和`TRACE_STOP`接口，并在编译配置文件中添加`-DASCENDC_TRACE_ON`，即可生成指定范围内的流水图信息。具体可参见《Ascend C算子开发接口》中的“调测接口”章节的[TRACE_START](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/zh/api/Utils-API/tuning_interface/TRACE_START.md)和[TRACE_STOP](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/zh/api/Utils-API/tuning_interface/TRACE_STOP.md)接口。
