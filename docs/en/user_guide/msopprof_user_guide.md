@@ -48,7 +48,7 @@ msOpProf demonstrates single-operator tuning capabilities such as the computing 
 
 - Configure related environment variables by referring to the [MindStudio Ops Profiler Installation Guide](../install_guide/msopprof_install_guide.md).
 
-- To use MindStudio Insight for viewing, install the MindStudio Insight software package separately. For download links, see the [MindStudio Insight Installation Guide](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/install_guide/mindstudio_insight_install_guide.md).
+- To use MindStudio Insight for viewing, install the MindStudio Insight software package separately. For download links, see the [MindStudio Insight Installation Guide](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/install_guide/mindstudio_insight_install_overview.md).
 
 **Constraints**
 
@@ -269,7 +269,7 @@ To implement the [cache heatmap jump](#cache-heatmap) function, perform the foll
 
     > [!NOTE]
     >
-    > - `visualize_data.bin` can be visualized using MindStudio Insight. For details, see [MindStudio Insight Operator Tuning](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md).
+    > - `visualize_data.bin` can be visualized using MindStudio Insight. For details, see [MindStudio Insight Operator Tuning](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/operator_tuning_overview.md).
     > - The hot spot function of msOpProf is supported only by Atlas A2 products.
     > - The unit is GB/s, indicating that 1 GB data is transmitted per second.
 
@@ -282,7 +282,7 @@ To implement the [cache heatmap jump](#cache-heatmap) function, perform the foll
 
 Visualizes the `visualize_data.bin` file generated in msOpProf. The page presents basic operator information, computing workload analysis data, and memory workload analysis data by resource, allowing developers to identify resource bottlenecks from a comprehensive perspective.
 
-For details about MindStudio Insight operations, see [Details](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#details) in MindStudio Insight Operator Tuning.
+For details about MindStudio Insight operations, see [Details](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/details.md) in MindStudio Insight Operator Tuning.
 
 ### Usage Description
 
@@ -321,7 +321,7 @@ The following shows the MindStudio Insight page of the `visualize_data.bin` file
 
 Visualizes the `visualize_data.bin` file generated in msOpProf. The roofline bottleneck analysis chart can be used to build a processor performance model, which can be used to quickly evaluate the theoretical performance limit of an operator, allowing developers to quickly identify bottlenecks.
 
-For details about MindStudio Insight operations, see [Details](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#details) in MindStudio Insight Operator Tuning.
+For details about MindStudio Insight operations, see [Details](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/details.md) in MindStudio Insight Operator Tuning.
 
 ### Usage Description
 
@@ -542,7 +542,7 @@ For the L2 cache access status within the kernel functions of a user program, ms
 
 **Precautions**
 
-- For detailed MindStudio Insight operations and field explanations, see [Cache](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#cache) in MindStudio Insight Operator Tuning.
+- For detailed MindStudio Insight operations and field explanations, see [Cache](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/cache.md) in MindStudio Insight Operator Tuning.
 - If the `-g` compilation option is added, the generated binary file contains debugging information. You are advised to restrict access to user programs with debugging information to authorized personnel only.
 - If the functions provided by the llvm-symbolizer component are not used, do not include `-g` when compiling the program that is input to msOpProf. In this case, msOpProf does not call the functions of the llvm-symbolizer component.
 <!-- npu="310p" id7 -->
@@ -584,7 +584,7 @@ Pipeline charts are classified into the communication and computing pipeline cha
 
 Visualizes the `trace.json` and `visualize_data.bin` files generated after an operator is tuned. You can intuitively see the running status of each pipeline, which helps identify operator bottlenecks.
 
-For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#timeline) in MindStudio Insight Operator Tuning.
+For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/timeline.md) in MindStudio Insight Operator Tuning.
 
 #### Usage Description
 
@@ -630,7 +630,7 @@ Different pipelines (VECTOR, CUBE, SCALAR, MTE1, and so on) are displayed on dif
 
 Visualizes the `trace.json` and `visualize_data.bin` files generated after an operator is tuned. With the on-board instruction-level pipeline chart of the operator, you can accurately collect the actual execution time of each instruction and grasp the global instruction scheduling sequence and running status, helping developers carry out in-depth tuning such as instruction scheduling optimization and instruction sequence reordering.
 
-For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#timeline) in MindStudio Insight Operator Tuning.
+For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/timeline.md) in MindStudio Insight Operator Tuning.
 
 #### Usage Description
 
@@ -653,7 +653,7 @@ Visualizes the `trace.json` and `visualize_data.bin` files generated after commu
 
 **Precautions**
 
-- The `trace.json` file can be visualized using either the Chrome browser or MindStudio Insight, while the `visualize_data.bin` file can be visualized only using MindStudio Insight. For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#timeline) in MindStudio Insight Operator Tuning.
+- The `trace.json` file can be visualized using either the Chrome browser or MindStudio Insight, while the `visualize_data.bin` file can be visualized only using MindStudio Insight. For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/timeline.md) in MindStudio Insight Operator Tuning.
 - If the `-g` compilation option is added, the generated binary file contains debugging information. You are advised to restrict access to user programs with debugging information to authorized personnel only.
 - When the communication and computing pipeline chart function is used in the KFC scenario, comply with the related API usage rules. In some scenarios, data on the Cube cannot be displayed. You need to view the operator marking data based on the KFC API principles.
 - "MC2 operators that communicate based on the AICPU" specifically refer to MC2 operators whose AICPU kernel and AICore kernel are delivered in pairs and whose AICPU kernel name ends with "Mc2AicpuKernel".
@@ -736,7 +736,7 @@ Visualizes the `trace.json` and `visualize_data.bin` files generated after commu
 
 Visualizes the `trace.json` and `visualize_data.bin` files generated after an operator is tuned. It intuitively displays the time consumption of each warp and other related information, helping developers identify operator bottlenecks.
 
-For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#timeline) in MindStudio Insight Operator Tuning.
+For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/timeline.md) in MindStudio Insight Operator Tuning.
 
 #### Usage Description
 
@@ -760,7 +760,7 @@ Visualizes the `visualize_data.bin` files generated by msOpProf. On the page, yo
 
 **Precautions**
 
-- For detailed MindStudio Insight operations and field explanations, see [Source](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#source) in MindStudio Insight Operator Tuning.
+- For detailed MindStudio Insight operations and field explanations, see [Source](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/source.md) in MindStudio Insight Operator Tuning.
 - If the `-g` compilation option is added, the generated binary file contains debugging information. You are advised to restrict access to user programs with debugging information to authorized personnel only.
 - The operator program must be compiled with the `-g` option. Otherwise, msOpProf will not display the hot spot map and will not call the relevant functions of the llvm-symbolizer component to implement code-to-PC mapping.
 <!-- npu="310p" id8 -->
@@ -779,6 +779,15 @@ The following figure shows the operator code hot spot map.
 - The left pane shows the L2 cache hit ratio, GM-related data transfer, and instruction count for each line of the operator kernel function code, making it easier to identify bottlenecks.
 - The right pane shows the L2 cache hit ratio, GM-related data transfer, runtimes, and code associations by instruction, helping developers find out why code runs slowly.
 - For differences between L2 cache hit rate on timeline and details pages of MindStudio Insight, see [**Table 9** Comparison of L2 cache hit rate in MindStudio Insight](#l2cache-hit-rate-comparison-table).
+
+    > [!NOTE]
+    >
+    > **Beta feature**: The disassembly-based instruction display in the Source column is an untested beta feature. Use it only to assist in analyzing instruction behavior and do not rely on it in formal delivery or production scenarios. It may be changed or removed in later versions.
+    >
+    > - The Source column preferentially displays the "instruction + detail" produced by disassembling the operator `.o` file with the `llvm-objdump` shipped with CANN (`bisheng_compiler/bin/llvm-objdump`), for example `MOV X29, #32672`.
+    > - If the `llvm-objdump` shipped with CANN is unavailable, disassembly is skipped without falling back to a tool with the same name in `PATH`, and the Source column still displays the "instruction name + detail" parsed from the instruction log.
+    > - The simulator (online real-time and offline dump) and on-board scenarios share the same disassembly result. The on-board scenario matches the binary converted from the instruction encoding.
+    > - For SIMT 128-bit instructions, the two binary segments are concatenated in the order "segment 2 + segment 1" before matching.
 
     **Table 9** Comparison of L2 cache hit rate in MindStudio Insight<a id="l2cache-hit-rate-comparison-table"></a>
 
@@ -828,7 +837,7 @@ The following figure shows the operator code hot spot map.
 
 Visualizes the `visualize_data.bin` file generated in msOpProf. It mainly displays the number of waiting times incurred during instruction execution due to resource conflicts, data dependencies, or other reasons, including `active`.
 
-For details about MindStudio Insight operations, see [Details](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/operator_tuning.md#details) in MindStudio Insight Operator Tuning.
+For details about MindStudio Insight operations, see [Details](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/details.md) in MindStudio Insight Operator Tuning.
 
 ### Usage Description
 

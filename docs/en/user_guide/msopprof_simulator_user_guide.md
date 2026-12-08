@@ -41,7 +41,7 @@ msOpProf demonstrates single-operator tuning capabilities such as instruction pi
 
 - Configure related environment variables by referring to the [MindStudio Ops Profiler Installation Guide](../install_guide/msopprof_install_guide.md).
 - The default simulator library loading directory varies by platform. Ascend 950PR&950DT products load the simulator library in the `${INSTALL_DIR}/tools/simulator/<soc-version>/camodel` directory by default. Atlas A2 products and Atlas A3 products load the simulator library in the `${INSTALL_DIR}/tools/simulator/<soc-version>/lib` directory by default. If you do not specify the `--soc-version` parameter, you can use the `LD_LIBRARY_PATH` environment variable to specify a custom simulator library directory and change the simulator source.
-- To use MindStudio Insight for viewing, install the MindStudio Insight software package separately. For download links, see the [MindStudio Insight Installation Guide](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/install_guide/mindstudio_insight_install_guide.md).
+- To use MindStudio Insight for viewing, install the MindStudio Insight software package separately. For download links, see the [MindStudio Insight Installation Guide](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/install_guide/mindstudio_insight_install_overview.md).
 - For Atlas A2 products, if you want to use the [template library](https://gitcode.com/cann/catlass/blob/master/scripts/build.sh) for simulation, add the `--simulator` option to the compilation script to compile the operator in simulator mode. For details, see this [sample](https://gitcode.com/cann/catlass/blob/master/docs/en/1_Practice/evaluation/performance_tools.md).
 
     ```shell
@@ -542,6 +542,13 @@ The following figure shows the operator code hot spot map.
 - The right pane displays the time consumed by each instruction, register usage, GM-related data transfer, read and write conflicts of vector instructions on the UB Bank, Vector unit usage, execution counts, and code associations, helping developers further analyze the cause of long code execution times.
 
 > [!NOTE]
+>
+> **Beta feature**: The disassembly-based instruction display in the Source column is an untested beta feature. Use it only to assist in analyzing instruction behavior and do not rely on it in formal delivery or production scenarios. It may be changed or removed in later versions.
+>
+> - The Source column preferentially displays the "instruction + detail" produced by disassembling the operator `.o` file with the `llvm-objdump` shipped with CANN (`bisheng_compiler/bin/llvm-objdump`), for example `MOV X29, #32672`.
+> - If the `llvm-objdump` shipped with CANN is unavailable, disassembly is skipped without falling back to a tool with the same name in `PATH`, and the Source column still displays the "instruction name + detail" parsed from the instruction log.
+> - The simulator (online real-time and offline dump) and on-board scenarios share the same disassembly result. The on-board scenario matches the binary converted from the instruction encoding.
+> - For SIMT 128-bit instructions, the two binary segments are concatenated in the order "segment 2 + segment 1" before matching.
 >
 > - The maximum number of general-purpose registers is 32. When the number of used registers reaches 32, the simulation can be performed only after the registers in use are released.
 > - Register usage for certain operators using the `TRACE_START` and `TRACE_STOP` APIs cannot be displayed.

@@ -543,6 +543,13 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
 
 > [!NOTE]
 >
+> **Beta特性**：Source列的反汇编指令展示属于未经过完整测试的Beta功能，仅用于辅助分析指令行为，请勿在正式交付或生产流程中依赖，后续版本可能调整或移除。
+>
+> - Source列优先展示CANN自带`llvm-objdump`（`bisheng_compiler/bin/llvm-objdump`）对算子`.o`文件反汇编后的“指令+细节”，例如`MOV X29, #32672`。
+> - 未找到CANN自带的`llvm-objdump`时不回退到`PATH`中的同名工具，将跳过反汇编；Source列仍按指令日志解析出的“指令名称+细节”展示。
+> - 仿真（在线实时与离线dump）和上板场景共用同一份反汇编结果，上板场景通过指令encoding转换出的binary进行匹配。
+> - SIMT 128位指令的binary按“段2+段1”顺序拼接后再匹配。
+>
 > - 通用寄存器的最大数量为32，当寄存器的使用数量达到32时，仿真过程需等到使用中的寄存器释放后才能运行。
 > - 不支持使用TRACE\_START和TRACE\_STOP接口查看部分算子的寄存器使用情况。
 > - 查看与GM有关的数据搬运量（Process Bytes）时，不涉及GM单元的情况都显示为NA。

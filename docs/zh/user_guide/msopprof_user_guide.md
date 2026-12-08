@@ -884,6 +884,15 @@ summary/
 - 在右侧界面，提供具体的指令维度模拟L2Cache命中率、与GM有关的数据搬运量、执行次数及与代码相关联，帮助开发者进一步分析代码耗时长的原因。
 - MindStudio Insight时间线和详情页面中L2Cache命中率的差异请参见[**表 9** MindStudio Insight L2Cache命中率对比表](#L2Cache命中率对比表)。
 
+    > [!NOTE]
+    >
+    > **Beta特性**：Source列的反汇编指令展示属于未经过完整测试的Beta功能，仅用于辅助分析指令行为，请勿在正式交付或生产流程中依赖，后续版本可能调整或移除。
+    >
+    > - Source列优先展示CANN自带`llvm-objdump`（`bisheng_compiler/bin/llvm-objdump`）对算子`.o`文件反汇编后的“指令+细节”，例如`MOV X29, #32672`。
+    > - 未找到CANN自带的`llvm-objdump`时不回退到`PATH`中的同名工具，将跳过反汇编；Source列仍按指令日志解析出的“指令名称+细节”展示。
+    > - 仿真（在线实时与离线dump）和上板场景共用同一份反汇编结果，上板场景通过指令encoding转换出的binary进行匹配。
+    > - SIMT 128位指令的binary按“段2+段1”顺序拼接后再匹配。
+
     **表 9** MindStudio Insight L2Cache命中率对比表<a id="L2Cache命中率对比表"></a>
 
     |页面位置|数据来源|维度|
