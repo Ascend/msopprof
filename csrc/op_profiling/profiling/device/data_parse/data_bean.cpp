@@ -22,9 +22,10 @@ namespace Profiling {
 
 void DecodeStarsStreamAndTaskId(ChipProductType chip, uint16_t rawStreamId, uint16_t rawTaskId, uint16_t &streamId,
     uint32_t &taskId, bool streamExpand, uint16_t sqeType) {
-    // A5 / Chip V6：参考 msprof Chip6PmuParseItem / AcsqLogParseItem_V6 / set_unique_task_id，
+    // A5 / A6：参考 msprof Chip6PmuParseItem / AcsqLogParseItem_V6 / set_unique_task_id，
     // 硬件 PMU/ACSQ 记录无 streamId 字段（置 INVALID_STREAM_ID），原 streamId(低16位) 与 taskId(高16位) 合并为 32 位唯一 taskId。
-    if (IsChipSeriesTypeValid(chip, ChipProductType::ASCEND950_SERIES)) {
+    if (IsChipSeriesTypeValid(chip, ChipProductType::ASCEND950_SERIES) ||
+        IsChipSeriesTypeValid(chip, ChipProductType::ASCEND960_SERIES)) {
         constexpr uint32_t taskHighShift = 16;
         streamId = INVALID_STREAM_ID;
         taskId = (static_cast<uint32_t>(rawTaskId) << taskHighShift) | static_cast<uint32_t>(rawStreamId);
