@@ -79,8 +79,8 @@ void SimPcToCode::InitNewInstrInfo(InstrInfo &instrInfo)
 void SimPcToCode::UpdatePCStat(const MergeInfo &selectedInstr, const std::string &coreName, const CycleInfo &cycleInfo,
     int callCount, const UbBankCounts &ubBank)
 {
-    auto coreIndex = distance(cores_.begin(), find(cores_.begin(), cores_.end(), coreName));
-    if (static_cast<size_t>(coreIndex) >= cores_.size()) {
+    const auto coreIndex = static_cast<size_t>(distance(cores_.begin(), find(cores_.begin(), cores_.end(), coreName)));
+    if (coreIndex >= cores_.size()) {
         Utility::LogWarn("Core index error, core name:%s", coreName.c_str());
         return;
     }
@@ -93,59 +93,43 @@ void SimPcToCode::UpdatePCStat(const MergeInfo &selectedInstr, const std::string
             instr = disasm;
         }
     }
+    // instrInfoMutex_ 保护通过容器元素引用的写入，GetInstrInfo() 在线程池退出后调用。
     std::lock_guard<std::mutex> lock(instrInfoMutex_);
-    // 多线程操作instrInfoMap_第一次创建数据可能因为key存在失败，需要另外处理
-    bool res = false;
-    if (instrInfoMap_.Count(selectedInstr.pc) == 0) {
-        InstrInfo instrInfo;
-        InitNewInstrInfo(instrInfo);
-        instrInfo.addr = GetPc2String(selectedInstr.pc);
+    const auto pc = selectedInstr.pc;
+    if (instrInfoMap_.Count(pc) == 0) {
+        InstrInfo newInfo;
+        InitNewInstrInfo(newInfo);
+        newInfo.addr = GetPc2String(pc);
+        newInfo.instr = instr;
+        newInfo.pipe = selectedInstr.pipe;
+        newInfo.cceCode = GetAscendCInnerCode(pc);
+        instrInfoMap_.Insert(pc, newInfo);
+    }
+
+    auto &instrInfo = instrInfoMap_[pc];
+    const auto sourceCore = instrSourceCoreIndex_.find(pc);
+    if (sourceCore == instrSourceCoreIndex_.end() || coreIndex < sourceCore->second) {
         instrInfo.instr = instr;
-        instrInfo.pipe = selectedInstr.pipe;
-        instrInfo.cceCode = GetAscendCInnerCode(selectedInstr.pc);
-        instrInfo.gprCount[coreIndex] = selectedInstr.gprCount;
-        if (selectedInstr.processBytes != 0) {
-            // updateCode.processBytes=0 should be displayed as NA
-            instrInfo.processBytes[coreIndex] = selectedInstr.processBytes;
-        }
-        instrInfo.vecUtilization[coreIndex] = selectedInstr.vecUtilization;
-        if (!instrInfo.ubBank.empty()) {
-            instrInfo.ubBank[coreIndex] = ubBank;
-        }
-        instrInfo.ubReadConflict[coreIndex] = selectedInstr.ubReadConflict;
-        instrInfo.ubWriteConflict[coreIndex] = selectedInstr.ubWriteConflict;
-        instrInfo.cycles[coreIndex] = cycleInfo.cycles;
-        instrInfo.realStallCyc[coreIndex] = cycleInfo.realStallCyc;
-        instrInfo.iCacheCyc[coreIndex] = cycleInfo.iCacheCyc;
-        instrInfo.ccuCyc[coreIndex] = cycleInfo.ccuCyc;
-        instrInfo.scalarCyc[coreIndex] = cycleInfo.scalarCyc;
-        instrInfo.callCount[coreIndex] = callCount;
-        res = instrInfoMap_.Insert(std::make_pair(selectedInstr.pc, instrInfo));
+        instrSourceCoreIndex_[pc] = coreIndex;
     }
-    auto sourceCore = instrSourceCoreIndex_.find(selectedInstr.pc);
-    if (sourceCore == instrSourceCoreIndex_.end() || static_cast<size_t>(coreIndex) < sourceCore->second) {
-        instrInfoMap_[selectedInstr.pc].instr = instr;
-        instrSourceCoreIndex_[selectedInstr.pc] = static_cast<size_t>(coreIndex);
+
+    instrInfo.gprCount[coreIndex] = selectedInstr.gprCount;
+    if (selectedInstr.processBytes != 0) {
+        // 零值表示没有可写入的字节统计，保留该核已有的值或默认 NA。
+        instrInfo.processBytes[coreIndex] = selectedInstr.processBytes;
     }
-    if (!res) {
-        instrInfoMap_[selectedInstr.pc].gprCount[coreIndex] = selectedInstr.gprCount;
-        if (selectedInstr.processBytes != 0) {
-            // updateCode.processBytes=0 should be displayed as NA
-            instrInfoMap_[selectedInstr.pc].processBytes[coreIndex] = selectedInstr.processBytes;
-        }
-        instrInfoMap_[selectedInstr.pc].vecUtilization[coreIndex] = selectedInstr.vecUtilization;
-        if (!instrInfoMap_[selectedInstr.pc].ubBank.empty()) {
-            instrInfoMap_[selectedInstr.pc].ubBank[coreIndex] = ubBank;
-        }
-        instrInfoMap_[selectedInstr.pc].ubReadConflict[coreIndex] = selectedInstr.ubReadConflict;
-        instrInfoMap_[selectedInstr.pc].ubWriteConflict[coreIndex] = selectedInstr.ubWriteConflict;
-        instrInfoMap_[selectedInstr.pc].cycles[coreIndex] = cycleInfo.cycles;
-        instrInfoMap_[selectedInstr.pc].realStallCyc[coreIndex] = cycleInfo.realStallCyc;
-        instrInfoMap_[selectedInstr.pc].iCacheCyc[coreIndex] = cycleInfo.iCacheCyc;
-        instrInfoMap_[selectedInstr.pc].ccuCyc[coreIndex] = cycleInfo.ccuCyc;
-        instrInfoMap_[selectedInstr.pc].scalarCyc[coreIndex] = cycleInfo.scalarCyc;
-        instrInfoMap_[selectedInstr.pc].callCount[coreIndex] = callCount;
+    instrInfo.vecUtilization[coreIndex] = selectedInstr.vecUtilization;
+    if (!instrInfo.ubBank.empty()) {
+        instrInfo.ubBank[coreIndex] = ubBank;
     }
+    instrInfo.ubReadConflict[coreIndex] = selectedInstr.ubReadConflict;
+    instrInfo.ubWriteConflict[coreIndex] = selectedInstr.ubWriteConflict;
+    instrInfo.cycles[coreIndex] = cycleInfo.cycles;
+    instrInfo.realStallCyc[coreIndex] = cycleInfo.realStallCyc;
+    instrInfo.iCacheCyc[coreIndex] = cycleInfo.iCacheCyc;
+    instrInfo.ccuCyc[coreIndex] = cycleInfo.ccuCyc;
+    instrInfo.scalarCyc[coreIndex] = cycleInfo.scalarCyc;
+    instrInfo.callCount[coreIndex] = callCount;
 }
 
 

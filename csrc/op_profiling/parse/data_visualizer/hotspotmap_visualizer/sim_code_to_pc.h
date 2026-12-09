@@ -44,8 +44,9 @@ public:
 
 private:
     void Statistic(const std::string &coreName, SimData &data);
-    bool CalAddrRange();
-    bool UpdateCodeStat(const struct UpdateCode &updateCode, const std::string &coreName);
+    void CalAddrRange();
+    void UpdateCodeStat(const struct UpdateCode &updateCode, const std::string &codeFile, const std::string &line,
+        int lineNumber, size_t coreIndex);
     bool WriteExeStat(const std::string &coreName, std::vector<CodeExe> &exeStatList);
     bool VisualizeKernelFiles(const std::string &outputPath, const std::string &filePath) const;
 

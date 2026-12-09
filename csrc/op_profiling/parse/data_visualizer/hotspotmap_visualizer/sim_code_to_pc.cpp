@@ -30,17 +30,60 @@ namespace Profiling {
 namespace Parse {
 
 struct UpdateCode {
-    int callCount;
-    int cycles;
-    int gprCount;
-    int processBytes;
-    std::string code;
+    int callCount = 0;
+    int cycles = 0;
+    int gprCount = -1;
+    int processBytes = 0;
     std::set<uint64_t> pcSet;
-    float vecUtilization;
-    int ubReadConflict;
-    int ubWriteConflict;
+    float vecUtilization = -1.0f;
+    int ubReadConflict = -1;
+    int ubWriteConflict = -1;
     UbBankCounts ubBank;
 };
+
+namespace {
+UpdateCode CollectSourceLineStats(
+    const std::vector<MergeInfo> &instrs, const SimData &data, ChipProductType chipSeries) {
+    UpdateCode stats;
+    stats.callCount = static_cast<int>(instrs.size());
+    stats.cycles = CalCycles(instrs);
+    for (const auto &instr : instrs) {
+        stats.pcSet.insert(instr.pc);
+        // UserMark 保留地址映射，GPR、搬运量和旧版 UB 冲突指标无此类指令的数据。
+        if (instr.pipe == USER_MARK) {
+            continue;
+        }
+        stats.gprCount = std::max(stats.gprCount, instr.gprCount);
+        stats.processBytes += instr.processBytes;
+        if (chipSeries != ChipProductType::ASCEND950_SERIES) {
+            stats.ubReadConflict = std::max(stats.ubReadConflict, instr.ubReadConflict);
+            stats.ubWriteConflict = std::max(stats.ubWriteConflict, instr.ubWriteConflict);
+        }
+    }
+
+    if (data.simdVf == nullptr && data.ubBank == nullptr) {
+        return stats;
+    }
+    // 这两张表已经按 PC 汇总，同一源码行中的重复执行只取一次。
+    SimdVfUtilization utilization;
+    for (const auto pc : stats.pcSet) {
+        if (data.simdVf != nullptr) {
+            const auto metric = data.simdVf->byPc.find(pc);
+            if (metric != data.simdVf->byPc.end()) {
+                utilization.Add(metric->second);
+            }
+        }
+        if (data.ubBank != nullptr) {
+            const auto metric = data.ubBank->byPc.find(pc);
+            if (metric != data.ubBank->byPc.end()) {
+                stats.ubBank.Add(metric->second);
+            }
+        }
+    }
+    stats.vecUtilization = utilization.Percentage();
+    return stats;
+}
+} // namespace
 
 void SimCodeToPc::CalCulate()
 {
@@ -59,10 +102,17 @@ void SimCodeToPc::CalCulate()
     }
     pool.WaitAllTasks();
     pool.Stop();
+    // 所有核完成统计后，再统一合并每一行的 PC 范围。
+    CalAddrRange();
 }
 
 void SimCodeToPc::Statistic(const std::string &coreName, SimData &data)
 {
+    const auto coreIndex = static_cast<size_t>(distance(cores_.begin(), find(cores_.begin(), cores_.end(), coreName)));
+    if (coreIndex >= cores_.size()) {
+        LogWarn("Core index error, core name:%s", coreName.c_str());
+        return;
+    }
     auto instrPtr = data.instrs;
     std::vector<MergeInfo> instrs = *instrPtr->GetColumnData<MergeInfo>(Parse::InstrDetailTable::MERGE_INFO);
     sort(instrs.begin(), instrs.end(),
@@ -75,58 +125,29 @@ void SimCodeToPc::Statistic(const std::string &coreName, SimData &data)
     std::vector<CodeExe> exeStatList;
     std::map<std::string, std::vector<MergeInfo>> codeMap = !pc2code_.Empty() ?
         MergeInstr(instrs) : std::map<std::string, std::vector<MergeInfo>> {};
-    for (auto &instrList: codeMap) {
-        std::set<uint64_t> pcSet;
-        int callCount = static_cast<int>(instrList.second.size());
-        int cycles = CalCycles(instrList.second);
-        int maxRegister = -1;
-        int processBytes = 0;
-        int ubReadConflict = -1;
-        int ubWriteConflict = -1;
-        for (size_t i = 0; i < instrList.second.size(); i++) {
-            // user mark类指令不参与计算GPR使用等数据，固定展示NA
-            if (instrList.second[i].pipe == USER_MARK) {
-                continue;
-            }
-            maxRegister = std::max(maxRegister, instrList.second[i].gprCount);
-            if (simConfig_.GetChipTypeProduct() != ChipProductType::ASCEND950_SERIES) {
-                ubReadConflict = std::max(ubReadConflict, instrList.second[i].ubReadConflict);
-                ubWriteConflict = std::max(ubWriteConflict, instrList.second[i].ubWriteConflict);
-            }
-            processBytes += instrList.second[i].processBytes;
+    const auto chipSeries = simConfig_.GetChipTypeProduct();
+    for (auto &instrList : codeMap) {
+        const auto &location = instrList.first;
+        const auto separator = location.rfind(':');
+        if (separator == std::string::npos || separator == 0) {
+            LogWarn("Invalid source location [%s]", location.c_str());
+            continue;
         }
-        float runningTime = CalculateRunningTime(instrList.second, simConfig_.GetChipType());
-        std::for_each(instrList.second.begin(), instrList.second.end(), [&](MergeInfo &i) {
-            pcSet.insert(i.pc);
-        });
-        struct UpdateCode updateCode = {callCount, cycles, maxRegister, processBytes, instrList.first, pcSet,
-            -1.0f, ubReadConflict, ubWriteConflict, {}};
-        SimdVfUtilization utilization;
-        if (data.simdVf != nullptr) {
-            for (const auto pc : pcSet) {
-                const auto metric = data.simdVf->byPc.find(pc);
-                if (metric != data.simdVf->byPc.end()) {
-                    utilization.Add(metric->second);
-                }
-            }
+        const auto line = location.substr(separator + 1);
+        int lineNumber = 0;
+        if (!StringToNum(line, lineNumber)) {
+            LogWarn("Invalid line number in source location [%s]", location.c_str());
+            continue;
         }
-        updateCode.vecUtilization = utilization.Percentage();
-        if (data.ubBank != nullptr) {
-            for (const auto pc : pcSet) {
-                const auto metric = data.ubBank->byPc.find(pc);
-                if (metric != data.ubBank->byPc.end()) {
-                    updateCode.ubBank.Add(metric->second);
-                }
-            }
-        }
-        UpdateCodeStat(updateCode, coreName);
-        CodeExe codeExe = {callCount, cycles, runningTime, instrList.first};
-        exeStatList.emplace_back(codeExe);
+        const auto stats = CollectSourceLineStats(instrList.second, data, chipSeries);
+        const auto runningTime = CalculateRunningTime(instrList.second, simConfig_.GetChipType());
+        UpdateCodeStat(stats, location.substr(0, separator), line, lineNumber, coreIndex);
+        // CSV 只需要源码位置和耗时统计，即使本机没有对应的源码文件也可输出。
+        exeStatList.push_back({stats.callCount, stats.cycles, runningTime, location});
     }
     if (!WriteExeStat(coreName, exeStatList)) {
         LogError("Failed to write csv of %s", coreName.c_str());
     }
-    CalAddrRange();
 }
 
 std::map <std::string, std::vector<MergeInfo>> SimCodeToPc::MergeInstr(const std::vector <MergeInfo> &instrs)
@@ -143,71 +164,68 @@ std::map <std::string, std::vector<MergeInfo>> SimCodeToPc::MergeInstr(const std
     return codeMap;
 }
 
-bool SimCodeToPc::UpdateCodeStat(const struct UpdateCode &updateCode, const std::string &coreName)
-{
-    std::vector<std::string> fileLines;
-    SplitString(updateCode.code, ':', fileLines);
-    std::string codeFile = fileLines.front();
-    std::string line = fileLines.back();
-    {
-        std::lock_guard<std::mutex> lock(codeLineMappingMutex_);
-        if (codeInfoMap_.count(codeFile) == 0) {
-            if (!VisualizeKernelFiles(simConfig_.GetOutputPath(), codeFile)) { return false; }
-            codeInfoMap_[codeFile] = {};
+void SimCodeToPc::UpdateCodeStat(const struct UpdateCode &updateCode, const std::string &codeFile,
+    const std::string &line, int lineNumber, size_t coreIndex) {
+    std::lock_guard<std::mutex> lock(codeLineMappingMutex_);
+    auto fileIt = codeInfoMap_.find(codeFile);
+    if (fileIt == codeInfoMap_.end()) {
+        if (!VisualizeKernelFiles(simConfig_.GetOutputPath(), codeFile)) {
+            return;
         }
-        if (codeInfoMap_[codeFile].find(line) == codeInfoMap_[codeFile].end()) {
-            codeInfoMap_[codeFile][line].callCount.resize(cores_.size(), 0);
-            codeInfoMap_[codeFile][line].cycles.resize(cores_.size(), 0);
-            codeInfoMap_[codeFile][line].gprCount.resize(cores_.size(), 0);
-            codeInfoMap_[codeFile][line].processBytes.resize(cores_.size(), -1);
-            codeInfoMap_[codeFile][line].vecUtilization.resize(cores_.size(), -1.0f);
-            codeInfoMap_[codeFile][line].ubReadConflict.resize(cores_.size(), -1);
-            codeInfoMap_[codeFile][line].ubWriteConflict.resize(cores_.size(), -1);
-            if (hasUbBankData_) {
-                codeInfoMap_[codeFile][line].ubBank.resize(cores_.size());
-            }
-            if (!StoiConverter(line, codeInfoMap_[codeFile][line].line)) {
-                LogWarn("Failed to convert line [%d] str to int", codeInfoMap_[codeFile][line].line);
-                return false;
-            }
-        }
-        auto index = distance(cores_.begin(), find(cores_.begin(), cores_.end(), coreName));
-        if (static_cast<size_t>(index) >= cores_.size()) {
-            Utility::LogWarn("Core index error, core name:%s", coreName.c_str());
-            return false;
-        }
-        codeInfoMap_[codeFile][line].callCount[index] = updateCode.callCount;
-        codeInfoMap_[codeFile][line].cycles[index] = updateCode.cycles;
-        codeInfoMap_[codeFile][line].gprCount[index] = updateCode.gprCount;
-        codeInfoMap_[codeFile][line].vecUtilization[index] = updateCode.vecUtilization;
-        codeInfoMap_[codeFile][line].ubReadConflict[index] = updateCode.ubReadConflict;
-        codeInfoMap_[codeFile][line].ubWriteConflict[index] = updateCode.ubWriteConflict;
-        if (!codeInfoMap_[codeFile][line].ubBank.empty()) {
-            codeInfoMap_[codeFile][line].ubBank[index] = updateCode.ubBank;
-        }
-        if (updateCode.processBytes != 0) {
-            // updateCode.processBytes=0 should be displayed as NA
-            codeInfoMap_[codeFile][line].processBytes[index] = updateCode.processBytes;
-        }
-        lineAdrrMap_[codeFile][line].insert(updateCode.pcSet.begin(), updateCode.pcSet.end());
+        fileIt = codeInfoMap_.emplace(codeFile, std::map<std::string, CodeLine>{}).first;
     }
-    return true;
+    auto &lines = fileIt->second;
+    auto lineIt = lines.find(line);
+    if (lineIt == lines.end()) {
+        lineIt = lines.emplace(line, CodeLine{}).first;
+        auto &newLine = lineIt->second;
+        newLine.line = lineNumber;
+        newLine.callCount.resize(cores_.size(), 0);
+        newLine.cycles.resize(cores_.size(), 0);
+        newLine.gprCount.resize(cores_.size(), 0);
+        newLine.processBytes.resize(cores_.size(), -1);
+        newLine.vecUtilization.resize(cores_.size(), -1.0f);
+        newLine.ubReadConflict.resize(cores_.size(), -1);
+        newLine.ubWriteConflict.resize(cores_.size(), -1);
+        if (hasUbBankData_) {
+            newLine.ubBank.resize(cores_.size());
+        }
+    }
+    auto &lineStats = lineIt->second;
+    lineStats.callCount[coreIndex] = updateCode.callCount;
+    lineStats.cycles[coreIndex] = updateCode.cycles;
+    lineStats.gprCount[coreIndex] = updateCode.gprCount;
+    lineStats.vecUtilization[coreIndex] = updateCode.vecUtilization;
+    lineStats.ubReadConflict[coreIndex] = updateCode.ubReadConflict;
+    lineStats.ubWriteConflict[coreIndex] = updateCode.ubWriteConflict;
+    if (!lineStats.ubBank.empty()) {
+        lineStats.ubBank[coreIndex] = updateCode.ubBank;
+    }
+    if (updateCode.processBytes != 0) {
+        // updateCode.processBytes=0 should be displayed as NA
+        lineStats.processBytes[coreIndex] = updateCode.processBytes;
+    }
+    lineAdrrMap_[codeFile][line].insert(updateCode.pcSet.begin(), updateCode.pcSet.end());
 }
 
-bool SimCodeToPc::CalAddrRange()
-{
+void SimCodeToPc::CalAddrRange() {
     for (auto &codeInfo: codeInfoMap_) {
+        const auto pcFile = lineAdrrMap_.find(codeInfo.first);
+        if (pcFile == lineAdrrMap_.end()) {
+            LogWarn("Missing PCs for source file [%s]", codeInfo.first.c_str());
+            continue;
+        }
         for (auto &lineCode: codeInfo.second) {
-            std::set<uint64_t> codeSet = lineAdrrMap_[codeInfo.first][lineCode.first];
-            std::vector<std::vector<std::string>> addrRangeList = MergeAddrRange(codeSet);
-            if (addrRangeList.empty()) {return false;}
-            {
-                std::lock_guard<std::mutex> lock(codeLineMappingMutex_);
-                lineCode.second.addrRange = addrRangeList;
+            const auto pcLine = pcFile->second.find(lineCode.first);
+            auto &addrRange = lineCode.second.addrRange;
+            addrRange = pcLine == pcFile->second.end() ? std::vector<std::vector<std::string>>{}
+                                                       : MergeAddrRange(pcLine->second);
+            if (addrRange.empty()) {
+                LogWarn("Failed to merge PC ranges for source location [%s:%s]", codeInfo.first.c_str(),
+                    lineCode.first.c_str());
             }
         }
     }
-    return true;
 }
 
 bool SimCodeToPc::WriteExeStat(const std::string &coreName, std::vector<CodeExe> &exeStatList)
