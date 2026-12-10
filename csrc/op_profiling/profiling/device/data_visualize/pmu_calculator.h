@@ -31,7 +31,7 @@ public:
     std::map<std::string, std::uint64_t> GetBasicPmu(const MemMapDetail &memMapDetail) const;
 
     float CalculatePer(std::uint64_t value1, std::uint64_t value2) const;
-    std::map<std::string, std::uint64_t> GetCycleMap(const std::string &opType, MemMapDetail &detail) const;
+    std::map<std::string, std::uint64_t> GetCycleMap(const std::string &opType, const MemMapDetail &detail) const;
     std::map<std::string, std::vector<std::string>> GetTableLineAiCore() { return tableLineAiCore_; };
     std::map<std::string, std::vector<MemInfoPipe>> GetMemInfoPipeMap() { return memInfoPipeMap_; };
     virtual std::map<std::string, float> GetPipeBwByWeight(const std::string &socVersion, std::uint64_t l0aData,

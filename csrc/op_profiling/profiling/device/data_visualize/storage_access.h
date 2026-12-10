@@ -128,6 +128,11 @@ public:
     nlohmann::json StorageAccessTable_;
 
 protected:
+    std::vector<std::string> BuildCacheValues(uint64_t hit, uint64_t miss, bool showHit) const;
+    nlohmann::json BuildCacheSummary(uint64_t hit, uint64_t miss, bool showHit) const;
+    nlohmann::json BuildBlockHeatMap(MemMapDetail &block, const std::string &blockId, const char *soc,
+        nlohmann::json cacheSummary, const std::map<std::string, uint64_t> &activeCycles);
+    nlohmann::json BuildBlockTable(MemMapDetail &block, const std::string &blockId);
     std::shared_ptr<OpBasicInfo> &opBasicInfoObj_;
     std::shared_ptr<BasicPmu> &basicPmuObj_;
     std::unique_ptr<Visualize::PmuCalculator> &pmuCalculatorObj_;
@@ -242,7 +247,7 @@ private:
     std::map<PipeAll, MemInfoAiCore> GetVecMap();
     std::map<PipeAll, MemInfoAiCore> GetCubeMap();
     std::map<PipeAll, MemInfoAiCore> GetMixMap();
-    std::map<std::string, uint64_t> GetCycleMap(const std::string &opType, MemMapDetail &detail) const;
+    std::map<std::string, uint64_t> GetCycleMap(const std::string &opType, const MemMapDetail &detail) const;
     MemInfoAiCore CalAiCore(float time, uint64_t pmu, Profiling::TransportType type, bool calPeak = false);
     std::map<std::string, float> mteBwMap_;
     std::map<std::string, uint64_t> dbiRequest_;

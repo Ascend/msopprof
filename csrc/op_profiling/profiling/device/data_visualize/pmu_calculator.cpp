@@ -35,18 +35,21 @@ float PmuCalculator::CalculatePer(uint64_t value1, uint64_t value2) const
     return (static_cast<float>(value1) / value2) * 100;  // 乘100获取百分比
 }
 
-std::map<std::string, uint64_t> PmuCalculator::GetCycleMap(const std::string &opType, MemMapDetail &detail) const
+std::map<std::string, uint64_t> PmuCalculator::GetCycleMap(const std::string &opType, const MemMapDetail &detail) const
 {
     std::map<std::string, uint64_t> cycMap;
-    std::string location = "cube cycle";
+    const auto readCycle = [](const std::map<uint64_t, uint64_t> &events, uint64_t id) {
+        const auto it = events.find(id);
+        return it == events.end() ? EMPTY_PMU_VALUE : it->second;
+    };
     if (opType != Common::OpType::VECTOR) {
-        cycMap["Cube"] = detail.eventMap[10];     // 使用pmu 10 计算cube利用率
+        cycMap["Cube"] = readCycle(detail.eventMap, 10);     // 使用pmu 10 计算cube利用率
     }
     if (opType == Common::OpType::MIX) {
-        cycMap["Vector"] = detail.eventMapVec0[8];  // 使用pmu 8 计算vector利用率
-        cycMap["Vector1"] = detail.eventMapVec1[8]; // 使用pmu 8 计算vector利用率
+        cycMap["Vector"] = readCycle(detail.eventMapVec0, 8);  // 使用pmu 8 计算vector利用率
+        cycMap["Vector1"] = readCycle(detail.eventMapVec1, 8); // 使用pmu 8 计算vector利用率
     } else if (opType != Common::OpType::CUBE) {
-        cycMap["Vector"] = detail.eventMap[8];      // 使用pmu 8 计算vector利用率
+        cycMap["Vector"] = readCycle(detail.eventMap, 8);      // 使用pmu 8 计算vector利用率
     }
     return cycMap;
 }

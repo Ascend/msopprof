@@ -104,6 +104,72 @@ void StorageAccess::GenCoreUsageAdvice(const std::string &coreName, float ratio,
     }
 }
 
+namespace {
+uint64_t ReadCycleOrCount(const std::map<uint64_t, uint64_t> &events, uint64_t id)
+{
+    const auto it = events.find(id);
+    return it == events.end() ? EMPTY_PMU_VALUE : it->second;
+}
+}
+
+std::vector<std::string> StorageAccess::BuildCacheValues(uint64_t hit, uint64_t miss, bool showHit) const
+{
+    showHit = showHit && hit != EMPTY_PMU_VALUE;
+    const auto total = showHit ? SafeAdd(hit, miss, __FUNCTION__) : EMPTY_PMU_VALUE;
+    return {
+        showHit ? std::to_string(hit) : "NA",
+        miss != EMPTY_PMU_VALUE ? std::to_string(miss) : "NA",
+        total != EMPTY_PMU_VALUE ? std::to_string(total) : "NA",
+        total != EMPTY_PMU_VALUE ? std::to_string(pmuCalculatorObj_->CalculatePer(hit, total)) : "NA",
+    };
+}
+
+nlohmann::json StorageAccess::BuildCacheSummary(uint64_t hit, uint64_t miss, bool showHit) const
+{
+    const auto values = BuildCacheValues(hit, miss, showHit);
+    return {{"hit", values[0]}, {"miss", values[1]}, {"total_request", values[2]}, {"hit_ratio", values[3]}};
+}
+
+// Also records peak utilization for Roofline and collects advice for the performance summary.
+nlohmann::json StorageAccess::BuildBlockHeatMap(MemMapDetail &block, const std::string &blockId, const char *soc,
+    nlohmann::json cacheSummary, const std::map<std::string, uint64_t> &activeCycles)
+{
+    nlohmann::json heatMap = {
+        {"core_no", blockId}, {"op_type", block.opType}, {"soc", soc},
+        {"memory_unit", GetAiCoreMemUnitJson(block.opType)}, {"L2cache", std::move(cacheSummary)},
+    };
+    std::vector<nlohmann::json> advice;
+    for (const auto &cycle : activeCycles) {
+        const auto &coreName = cycle.first;
+        const auto total = block.cycMap.find(coreName);
+        const uint64_t totalCycles = block.opType != OpType::MIX ? block.totalCycles :
+            (total == block.cycMap.end() ? EMPTY_PMU_VALUE : total->second);
+        if (totalCycles == 0 || totalCycles == EMPTY_PMU_VALUE ||
+            cycle.second == EMPTY_PMU_VALUE || cycle.second > totalCycles) {
+            // Insight reads "NA" as unavailable; an omitted core becomes an empty ratio displayed as 0%.
+            heatMap[coreName] = {{"cycle", "NA"}, {"total_cycles", "NA"}, {"ratio", "NA"}};
+            continue;
+        }
+        const float ratio = pmuCalculatorObj_->CalculatePer(cycle.second, totalCycles);
+        const auto previous = pipeLineRatio_.find(coreName);
+        pipeLineRatio_[coreName] = previous == pipeLineRatio_.end() ? ratio : std::max(previous->second, ratio);
+        GenCoreUsageAdvice(coreName, ratio, advice);
+        heatMap[coreName] = {{"cycle", cycle.second}, {"total_cycles", totalCycles}, {"ratio", ratio}};
+    }
+    heatMap["advice"] = std::move(advice);
+    return heatMap;
+}
+
+nlohmann::json StorageAccess::BuildBlockTable(MemMapDetail &block, const std::string &blockId)
+{
+    block.cycMap["totalCycles"] = block.totalCycles;
+    auto tableDetail = GetAiCoreMemTableJson(block.cycMap);
+    return {
+        {"block_id", blockId}, {"table_op_type", block.opType},
+        {"table_detail", std::move(tableDetail)}, {"advice", GenPipeAdvice(block.opType)},
+    };
+}
+
 void StorageAccess::ShowAdviceInfo()
 {
     if (adviceInfoRecord_.empty()) {
@@ -652,8 +718,8 @@ void StorageAccess910B::SetMemInfo910B(const std::string &opType, std::map<std::
     Profiling::Calculate &cal, std::map<std::string, uint64_t> &dbiRequest)
 {
     std::string location = "calculate memory info";
-    uint64_t l2cacheHit = SafeAdd(basicPmu["L2Cache Write hit"], basicPmu["L2Cache Read hit"], location, false);
-    uint64_t l2cacheMiss = SafeAdd(basicPmu["L2Cache Write miss"], basicPmu["L2Cache Read miss"], location, false);
+    uint64_t l2cacheHit = SafeAdd(basicPmu["L2Cache Write hit"], basicPmu["L2Cache Read hit"], location);
+    uint64_t l2cacheMiss = SafeAdd(basicPmu["L2Cache Write miss"], basicPmu["L2Cache Read miss"], location);
     auto mteBwMap = CalCulateForVecOrCubeBw(basicPmu, opType, cal, dbiRequest);
     memInfoCacheMap_ = {
         {"Cache", {
@@ -979,12 +1045,7 @@ std::vector<std::string> StorageAccess310P::GetTableValue(const std::string &tab
     std::vector<std::string> rowValue;
     if (tableName == "Cache") {
         MemInfoCache ress = memInfoCacheMap_[tableName][colum];
-        if (ress.miss == EMPTY_PMU_VALUE) {
-            rowValue = { "NA", "NA", "NA", "NA" };
-        } else {
-            rowValue = { std::to_string(ress.hit), std::to_string(ress.miss), std::to_string(ress.hit + ress.miss),
-                std::to_string(pmuCalculatorObj_->CalculatePer(ress.hit, (ress.hit + ress.miss))) };
-        }
+        rowValue = BuildCacheValues(ress.hit, ress.miss, ress.miss != EMPTY_PMU_VALUE);
     } else if (tableName.find("Pipe") != std::string::npos) {
         MemInfoPipe ress = memInfoPipeMap_[tableName][colum];
         uint64_t cyc = pipeMap_.count(tableName) == 0 ? cycMap["totalCycles"] : cycMap[pipeMap_[tableName]];
@@ -1008,12 +1069,7 @@ std::vector<std::string> StorageAccess910B::GetTableValue(const std::string &tab
     std::vector<std::string> rowValue;
     if (tableName == "Cache") {
         MemInfoCache ress = memInfoCacheMap_[tableName][colum];
-        if (ress.miss == EMPTY_PMU_VALUE) {
-            rowValue = { "NA", "NA", "NA", "NA" };
-        } else {
-            rowValue = { std::to_string(ress.hit), std::to_string(ress.miss), std::to_string(ress.hit + ress.miss),
-                std::to_string(pmuCalculatorObj_->CalculatePer(ress.hit, (ress.hit + ress.miss))) };
-        }
+        rowValue = BuildCacheValues(ress.hit, ress.miss, ress.miss != EMPTY_PMU_VALUE);
     } else if (tableName.find("Pipe") != std::string::npos) {
         MemInfoPipe ress = memInfoPipeMap_[tableName][colum];
         uint64_t cyc = pipeMap_.count(tableName) == 0 ? cycMap["totalCycles"] : cycMap[pipeMap_[tableName]];
@@ -1045,102 +1101,31 @@ void StorageAccess910B::PreProcess(bool isKernelScale, bool isMemoryDetail)
 {
     kernelScale_ = isKernelScale;
     memoryDetail_ = isMemoryDetail;
-    std::vector<MemMapDetail> memMapDetail = basicPmuObj_->GetMemMapDetails();
-    // 将每个block的数据加到json里
-    for (size_t i = 0; i < memMapDetail.size(); ++i) {
-        std::string opType = memMapDetail[i].opType;
-        LoadLineMap(opType);                          // 根据芯片类型，确定表格名称
-        LoadMapData(opType, memMapDetail[i]);         // 确定表格内所有值
-        // 生成热力图的json数据格式
-        nlohmann::json coreMemJson;
-        coreMemJson["core_no"] = std::to_string(memMapDetail[i].blockId);
-        coreMemJson["op_type"] = opType;
-        coreMemJson["soc"] = "910B";
-        coreMemJson["memory_unit"] = GetAiCoreMemUnitJson(opType);
-        nlohmann::json caches;
-        uint64_t hit = (memInfoCacheMap_["Cache"][0].hit + memInfoCacheMap_["Cache"][1].hit);
-        uint64_t miss = (memInfoCacheMap_["Cache"][0].miss + memInfoCacheMap_["Cache"][1].miss);
-        caches["hit"] = (miss == EMPTY_PMU_VALUE) ? "NA" : std::to_string(hit);
-        caches["miss"] = (miss == EMPTY_PMU_VALUE) ? "NA" : std::to_string(miss);
-        caches["total_request"] = (miss == EMPTY_PMU_VALUE) ? "NA" : std::to_string(hit + miss);
-        caches["hit_ratio"] = (miss == EMPTY_PMU_VALUE) ? "NA" :
-            std::to_string(pmuCalculatorObj_->CalculatePer(hit, hit + miss));
-        coreMemJson["L2cache"] = caches;
-        auto cycMap = pmuCalculatorObj_->GetCycleMap(opType, memMapDetail[i]);
-        std::vector<nlohmann::json> advice;
-        for (const auto &cyc : cycMap) {
-            nlohmann::json cycUsage;
-            uint64_t totalCycle = (opType == Common::OpType::MIX) ? memMapDetail[i].cycMap[cyc.first] :
-                memMapDetail[i].totalCycles;
-            cycUsage["cycle"] = cyc.second;
-            cycUsage["total_cycles"] = totalCycle;
-            float ratio = pmuCalculatorObj_->CalculatePer(cyc.second, totalCycle);
-            pipeLineRatio_[cyc.first] = (pipeLineRatio_.count(cyc.first) != 0) ? max(pipeLineRatio_[cyc.first], ratio) : ratio;
-            GenCoreUsageAdvice(cyc.first, ratio, advice);
-            cycUsage["ratio"] = ratio;
-            coreMemJson[cyc.first] = cycUsage;
-        }
-        coreMemJson["advice"] = advice;
-        heatMapJson_.emplace_back(coreMemJson);
-        // 生成内存表格
-        memMapDetail[i].cycMap["totalCycles"] = memMapDetail[i].totalCycles;
-        nlohmann::json memTableJson;
-        memTableJson["block_id"] = std::to_string(memMapDetail[i].blockId);
-        memTableJson["table_op_type"] = opType;
-        memTableJson["table_detail"] = GetAiCoreMemTableJson(memMapDetail[i].cycMap);
-        memTableJson["advice"] = GenPipeAdvice(opType);
-        mapTableJson_.emplace_back(memTableJson);
+    for (auto &block : basicPmuObj_->GetMemMapDetails()) {
+        LoadLineMap(block.opType);
+        LoadMapData(block.opType, block);
+        const auto blockId = std::to_string(block.blockId);
+        const auto &cache = memInfoCacheMap_.at("Cache")[2];
+        // The 910B report hides hits when the miss count is unavailable.
+        auto cacheSummary = BuildCacheSummary(cache.hit, cache.miss, cache.miss != EMPTY_PMU_VALUE);
+        auto activeCycles = pmuCalculatorObj_->GetCycleMap(block.opType, block);
+        heatMapJson_.emplace_back(BuildBlockHeatMap(block, blockId, "910B", std::move(cacheSummary), activeCycles));
+        mapTableJson_.emplace_back(BuildBlockTable(block, blockId));
     }
 }
 
 void StorageAccess310P::PreProcess(bool isKernelScale, bool isMemoryDetail)
 {
     kernelScale_ = false;
-    std::vector<MemMapDetail> memMapDetail = basicPmuObj_->GetMemMapDetails();
-    // 将每个block的数据加到json里
-    for (size_t i = 0; i < memMapDetail.size(); ++i) {
-        std::string opType = memMapDetail[i].opType;
-        LoadLineMap(opType);                          // 根据芯片类型，确定表格名称
-        LoadMapData(opType, memMapDetail[i]);         // 确定表格内所有值
-        // 生成热力图的json数据格式
-        nlohmann::json coreMemJson;
-        coreMemJson["core_no"] = "NA";
-        coreMemJson["op_type"] = opType;
-        coreMemJson["soc"] = "310P";
-        coreMemJson["memory_unit"] = GetAiCoreMemUnitJson(opType);
-        nlohmann::json caches;
-        uint64_t hit = memInfoCacheMap_["Cache"][0].hit;
-        uint64_t miss = memInfoCacheMap_["Cache"][0].miss;
-        caches["hit"] = (miss == EMPTY_PMU_VALUE) ? "NA" : std::to_string(hit);
-        caches["miss"] = (miss == EMPTY_PMU_VALUE) ? "NA" : std::to_string(miss);
-        caches["total_request"] = (miss == EMPTY_PMU_VALUE) ? "NA" : std::to_string(hit + miss);
-        caches["hit_ratio"] = (miss == EMPTY_PMU_VALUE) ? "NA" :
-            std::to_string(pmuCalculatorObj_->CalculatePer(hit, hit + miss));
-        coreMemJson["L2cache"] = caches;
-        auto cycMap = pmuCalculatorObj_->GetCycleMap(opType, memMapDetail[i]);
-        std::vector<nlohmann::json> advice;
-        for (const auto &cyc : cycMap) {
-            nlohmann::json cycUsage;
-            uint64_t totalCycle = (opType == Common::OpType::MIX) ? memMapDetail[i].cycMap[cyc.first] :
-                memMapDetail[i].totalCycles;
-            cycUsage["cycle"] = cyc.second;
-            cycUsage["total_cycles"] = totalCycle;
-            float ratio = pmuCalculatorObj_->CalculatePer(cyc.second, totalCycle);
-            pipeLineRatio_[cyc.first] = (pipeLineRatio_.count(cyc.first) != 0) ? max(pipeLineRatio_[cyc.first], ratio) : ratio;
-            GenCoreUsageAdvice(cyc.first, ratio, advice);
-            cycUsage["ratio"] = ratio;
-            coreMemJson[cyc.first] = cycUsage;
-        }
-        coreMemJson["advice"] = advice;
-        heatMapJson_.emplace_back(coreMemJson);
-        // 生成内存表格
-        memMapDetail[i].cycMap["totalCycles"] = memMapDetail[i].totalCycles;
-        nlohmann::json memTableJson;
-        memTableJson["block_id"] = "NA";
-        memTableJson["table_op_type"] = opType;
-        memTableJson["table_detail"] = GetAiCoreMemTableJson(memMapDetail[i].cycMap);
-        memTableJson["advice"] = GenPipeAdvice(opType);
-        mapTableJson_.emplace_back(memTableJson);
+    for (auto &block : basicPmuObj_->GetMemMapDetails()) {
+        LoadLineMap(block.opType);
+        LoadMapData(block.opType, block);
+        const auto &cache = memInfoCacheMap_.at("Cache")[0];
+        // The 310P report hides hits when the miss count is unavailable.
+        auto cacheSummary = BuildCacheSummary(cache.hit, cache.miss, cache.miss != EMPTY_PMU_VALUE);
+        auto activeCycles = pmuCalculatorObj_->GetCycleMap(block.opType, block);
+        heatMapJson_.emplace_back(BuildBlockHeatMap(block, "NA", "310P", std::move(cacheSummary), activeCycles));
+        mapTableJson_.emplace_back(BuildBlockTable(block, "NA"));
     }
 }
 
@@ -1283,14 +1268,17 @@ void StorageAccess310P::LoadMapData(const std::string &opType, MemMapDetail &mem
     std::map<std::string, uint64_t> basicPmu = pmuCalculatorObj_->GetBasicPmu(memMapDetail);
 
     // 310P不区分aic/aiv,补充所有缺失的pmu数据
-    uint64_t cacheMiss = ((eventMap[120] + eventMap[121]) > eventMap[106]) ?
-        (eventMap[120] + eventMap[121]) - eventMap[106] : EMPTY_PMU_VALUE;
+    const auto cacheHit = ReadCycleOrCount(eventMap, 106);
+    const auto cacheRequests = SafeAdd(ReadCycleOrCount(eventMap, 120),
+        ReadCycleOrCount(eventMap, 121), __FUNCTION__);
+    const auto cacheMiss = cacheRequests != EMPTY_PMU_VALUE && cacheRequests >= cacheHit ?
+        cacheRequests - cacheHit : EMPTY_PMU_VALUE;
     std::map<std::string, uint64_t> data = { {"MTE Write", eventMap[49]}, {"L0A Read", eventMap[28]},
         {"L0A Cube Write", eventMap[27]}, {"L0B Read", eventMap[34]}, {"L0B Cube Write", eventMap[33]},
         {"L0C Write", eventMap[42]}, {"L1 Read", eventMap[50]}, {"UB Write", eventMap[41]},
         {"UB MTE Read", eventMap[62]}, {"UB MTE Write", eventMap[61]}, {"UB Vec Read", eventMap[67]},
         {"UB Vec Write", eventMap[68]}, {"Scalar Read", eventMap[55]}, {"Scalar Write", eventMap[56]},
-        {"UB Read", eventMap[39]}, {"L2 Cache Total hit", eventMap[106]}, {"L2 Cache Total miss", cacheMiss},
+        {"UB Read", eventMap[39]}, {"L2 Cache Total hit", cacheHit}, {"L2 Cache Total miss", cacheMiss},
         {"MTE1 Cyc", eventMap[11]} };
     basicPmu.insert(data.begin(), data.end());
     basicPmu["GM Main Read"] = eventMap[18];   // 310P设备使用pmu18计算GM Main Read
@@ -1306,17 +1294,17 @@ void StorageAccess310P::LoadMapData(const std::string &opType, MemMapDetail &mem
             {MemInfoPipe{0, basicPmu["Scalar Cyc"], basicPmu["Scalar Wait"]}} } } };
 }
 
-std::map<std::string, uint64_t> StorageAccessA5::GetCycleMap(const std::string &opType, MemMapDetail &detail) const
+std::map<std::string, uint64_t> StorageAccessA5::GetCycleMap(const std::string &opType, const MemMapDetail &detail) const
 {
     std::map<std::string, uint64_t> cycMap;
     if (opType == Common::OpType::CUBE) {
-        cycMap["Cube"] = detail.eventMap[810];
+        cycMap["Cube"] = ReadCycleOrCount(detail.eventMap, 810);
     } else if (opType == Common::OpType::VECTOR) {
-        cycMap["Vector"] = detail.eventMap[1281];
+        cycMap["Vector"] = ReadCycleOrCount(detail.eventMap, 1281);
     } else {
-        cycMap["Cube"] = detail.eventMap[810];
-        cycMap["Vector"] = detail.eventMapVec0[1281];
-        cycMap["Vector1"] = detail.eventMapVec1[1281];
+        cycMap["Cube"] = ReadCycleOrCount(detail.eventMap, 810);
+        cycMap["Vector"] = ReadCycleOrCount(detail.eventMapVec0, 1281);
+        cycMap["Vector1"] = ReadCycleOrCount(detail.eventMapVec1, 1281);
     }
     return cycMap;
 }
@@ -1326,53 +1314,19 @@ void StorageAccessA5::PreProcess(bool isKernelScale, bool isMemoryDetail)
     kernelScale_ = isKernelScale;
     memoryDetail_ = isMemoryDetail;
     mteBwMap_ = pmuCalculatorObj_->GetPipeBwMap(opBasicInfoObj_->GetSoc());
-    std::vector<MemMapDetail> memMapDetail = basicPmuObj_->GetMemMapDetails();
-    // 将每个block的数据加到json里
-    for (size_t i = 0; i < memMapDetail.size(); ++i) {
-        // 生成热力图的json数据格式
-        nlohmann::json coreMemJson;
-        std::string opType = memMapDetail[i].opType;
-        LoadLineMap(opType);                          // 根据芯片类型，确定表格名称
-        LoadMapData(opType, memMapDetail[i]);         // 确定表格内所有值
-
-        // 生成内存表格
-        memMapDetail[i].cycMap["totalCycles"] = memMapDetail[i].totalCycles;
-        nlohmann::json memTableJson;
-        memTableJson["block_id"] = std::to_string(memMapDetail[i].blockId);
-        memTableJson["table_op_type"] = opType;
-        memTableJson["table_detail"] = GetAiCoreMemTableJson(memMapDetail[i].cycMap);
-        memTableJson["advice"] = GenPipeAdvice(opType);
-        nlohmann::json caches;
-        uint64_t hit = memInfoCacheMap_["Cache"][2].hit;
-        uint64_t miss = memInfoCacheMap_["Cache"][2].miss;
-        caches["hit"] = (hit == EMPTY_PMU_VALUE) ? "NA" : std::to_string(hit);
-        caches["miss"] = (miss == EMPTY_PMU_VALUE) ? "NA" : std::to_string(miss);
-        caches["total_request"] = (hit == EMPTY_PMU_VALUE || miss == EMPTY_PMU_VALUE) ? "NA" : std::to_string(hit + miss);
-        caches["hit_ratio"] = (hit == EMPTY_PMU_VALUE || miss == EMPTY_PMU_VALUE) ? "NA" :
-                              std::to_string(pmuCalculatorObj_->CalculatePer(hit, hit + miss));
-        coreMemJson["L2cache"] = caches;
-        auto cycMap = GetCycleMap(opType, memMapDetail[i]);
-        std::vector<nlohmann::json> advice;
-        for (const auto &cyc : cycMap) {
-            nlohmann::json cycUsage;
-            uint64_t totalCycle = (opType == Common::OpType::MIX) ? memMapDetail[i].cycMap[cyc.first] :
-                                  memMapDetail[i].totalCycles;
-            cycUsage["cycle"] = cyc.second;
-            cycUsage["total_cycles"] = totalCycle;
-            float ratio = pmuCalculatorObj_->CalculatePer(cyc.second, totalCycle);
-            pipeLineRatio_[cyc.first] = (pipeLineRatio_.count(cyc.first) != 0) ? max(pipeLineRatio_[cyc.first], ratio) : ratio;
-            GenCoreUsageAdvice(cyc.first, ratio, advice);
-            cycUsage["ratio"] = ratio;
-            coreMemJson[cyc.first] = cycUsage;
-        }
-        coreMemJson["advice"] = advice;
-        coreMemJson["core_no"] = std::to_string(memMapDetail[i].blockId);
-        coreMemJson["op_type"] = opType;
-        coreMemJson["soc"] = "910A5";
-        coreMemJson["memory_detail"] = isMemoryDetail ? "1" : "0";
-        coreMemJson["memory_unit"] = GetAiCoreMemUnitJson(opType);
-        mapTableJson_.emplace_back(memTableJson);
-        heatMapJson_.emplace_back(coreMemJson);
+    for (auto &block : basicPmuObj_->GetMemMapDetails()) {
+        advicePipe_.clear();
+        LoadLineMap(block.opType);
+        LoadMapData(block.opType, block);
+        const auto blockId = std::to_string(block.blockId);
+        auto table = BuildBlockTable(block, blockId);
+        const auto &cache = memInfoCacheMap_.at("Cache")[2];
+        auto cacheSummary = BuildCacheSummary(cache.hit, cache.miss, cache.hit != EMPTY_PMU_VALUE);
+        auto activeCycles = GetCycleMap(block.opType, block);
+        auto heatMap = BuildBlockHeatMap(block, blockId, "910A5", std::move(cacheSummary), activeCycles);
+        heatMap["memory_detail"] = isMemoryDetail ? "1" : "0";
+        mapTableJson_.emplace_back(std::move(table));
+        heatMapJson_.emplace_back(std::move(heatMap));
     }
 }
 

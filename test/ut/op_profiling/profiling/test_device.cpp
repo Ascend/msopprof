@@ -770,6 +770,261 @@ TEST(DeviceDataParse, Parse_data_expect_success_A5)
     ASSERT_TRUE(deviceDataParse.ParseExactKernelData(config.argOutput));
 }
 
+class StorageAccessReportTest : public testing::Test {
+protected:
+    std::unique_ptr<DataHandler> handler = Utility::MakeUnique<DataHandler>();
+    std::shared_ptr<OpBasicInfo> opInfo = Utility::MakeShared<OpBasicInfo>(handler);
+    std::shared_ptr<BasicPmu> pmu = Utility::MakeShared<BasicPmu>(handler);
+    std::unique_ptr<PmuCalculator> calculator = Utility::MakeUnique<PmuCalculator>();
+};
+
+namespace {
+json GetL2TotalRow(const json &table)
+{
+    for (const auto &section : table.at("table_detail")) {
+        if (section.at("table_name") != "Cache") {
+            continue;
+        }
+        for (const auto &row : section.at("row")) {
+            if (row.at("name") == "L2 Cache Total") {
+                return row.at("value");
+            }
+        }
+    }
+    return {};
+}
+
+void ExpectCacheReport(const json &heatMap, const json &table, const std::array<std::string, 4> &values)
+{
+    EXPECT_EQ(heatMap.at("L2cache"), (json{{"hit", values[0]}, {"miss", values[1]},
+        {"total_request", values[2]}, {"hit_ratio", values[3]}}));
+    EXPECT_EQ(GetL2TotalRow(table), json(values));
+}
+}
+
+TEST_F(StorageAccessReportTest, Cube910BReportAggregatesCacheAndKeepsMaxUtilizationAcrossBlocks)
+{
+    const std::array<uint64_t, 3> activeCycles = {25, 75, 50};
+    const std::array<uint64_t, 3> hits = {60, 40, 20};
+    const std::array<std::string, 3> ratios = {"75.000000", "50.000000", "25.000000"};
+    opInfo->soc_ = "Ascend910B4";
+    for (size_t index = 0; index < activeCycles.size(); ++index) {
+        MemMapDetail block{};
+        block.blockId = static_cast<uint8_t>(index + 1);
+        block.opType = Common::OpType::CUBE;
+        block.soc = opInfo->GetSoc();
+        block.freq = 1650;
+        block.totalCycles = 100;
+        block.eventMap = {{10, activeCycles[index]}, {1280, 10}, {1282, 5},
+            {1284, hits[index] - 10}, {1286, 75 - hits[index]}};
+        pmu->MemMapDetails_.push_back(block);
+    }
+    StorageAccess910B storage(opInfo, pmu, calculator);
+    storage.StorageAccessToJson(true, false);
+    const auto heatMaps = storage.GetStorageAccessHeatMap().at("core_memory_map");
+    const auto tables = storage.GetStorageAccessTable().at("table_per_block");
+    ASSERT_EQ(heatMaps.size(), activeCycles.size());
+    ASSERT_EQ(tables.size(), activeCycles.size());
+    for (size_t index = 0; index < activeCycles.size(); ++index) {
+        EXPECT_EQ(heatMaps.at(index).at("core_no"), std::to_string(index + 1));
+        EXPECT_EQ(tables.at(index).at("block_id"), std::to_string(index + 1));
+        EXPECT_EQ(heatMaps.at(index).at("Cube").at("cycle"), activeCycles[index]);
+        EXPECT_FLOAT_EQ(heatMaps.at(index).at("Cube").at("ratio").get<float>(), activeCycles[index]);
+        ExpectCacheReport(heatMaps.at(index), tables.at(index),
+            {std::to_string(hits[index]), std::to_string(80 - hits[index]), "80", ratios[index]});
+    }
+    EXPECT_FLOAT_EQ(storage.GetPipeLineRatio().at("Cube"), 75.0f);
+}
+
+TEST_F(StorageAccessReportTest, Cube910BPreservesMissingCacheCountsAndValidZeros)
+{
+    constexpr auto missing = Common::EMPTY_PMU_VALUE;
+    const std::array<std::array<uint64_t, 4>, 4> counters = {{
+        {20, missing, 40, 15}, {20, 5, 40, missing}, {missing, 5, 40, 15}, {20, 0, 40, 0},
+    }};
+    const std::array<std::array<std::string, 4>, 4> expected = {{
+        {"NA", "NA", "NA", "NA"}, {"NA", "NA", "NA", "NA"},
+        {"NA", "20", "NA", "NA"}, {"60", "0", "60", "100.000000"},
+    }};
+    opInfo->soc_ = "Ascend910B4";
+    for (const auto &count : counters) {
+        MemMapDetail block{};
+        block.opType = Common::OpType::CUBE;
+        block.soc = opInfo->GetSoc();
+        block.freq = 1650;
+        block.totalCycles = 100;
+        block.eventMap = {{10, 25}, {1280, count[0]}, {1282, count[1]}, {1284, count[2]}, {1286, count[3]}};
+        pmu->MemMapDetails_.push_back(block);
+    }
+    StorageAccess910B storage(opInfo, pmu, calculator);
+    storage.StorageAccessToJson(true, false);
+    const auto heatMaps = storage.GetStorageAccessHeatMap().at("core_memory_map");
+    const auto tables = storage.GetStorageAccessTable().at("table_per_block");
+    for (size_t i = 0; i < expected.size(); ++i) {
+        ExpectCacheReport(heatMaps.at(i), tables.at(i), expected[i]);
+    }
+}
+
+TEST_F(StorageAccessReportTest, Cache310PDistinguishesAllHitsFromMissingOrInconsistentCounts)
+{
+    MemMapDetail block{};
+    block.opType = Common::OpType::CUBE;
+    block.totalCycles = 100;
+    block.freq = 1000;
+    block.eventMap = {{10, 25}, {106, 100}, {120, 60}, {121, 40}};
+    auto partial = block;
+    partial.eventMap[106] = 75;
+    auto missing = block;
+    missing.eventMap.erase(121);
+    auto inconsistent = block;
+    inconsistent.eventMap[106] = 101;
+    auto overflow = block;
+    overflow.eventMap[120] = Common::EMPTY_PMU_VALUE - 1;
+    pmu->MemMapDetails_ = {block, partial, missing, inconsistent, overflow};
+    StorageAccess310P storage(opInfo, pmu, calculator);
+    storage.StorageAccessToJson(true, false);
+    const auto heatMaps = storage.GetStorageAccessHeatMap().at("core_memory_map");
+    const auto tables = storage.GetStorageAccessTable().at("table_per_block");
+    ExpectCacheReport(heatMaps.at(0), tables.at(0), {"100", "0", "100", "100.000000"});
+    ExpectCacheReport(heatMaps.at(1), tables.at(1), {"75", "25", "100", "75.000000"});
+    ExpectCacheReport(heatMaps.at(2), tables.at(2), {"NA", "NA", "NA", "NA"});
+    ExpectCacheReport(heatMaps.at(3), tables.at(3), {"NA", "NA", "NA", "NA"});
+    ExpectCacheReport(heatMaps.at(4), tables.at(4), {"NA", "NA", "NA", "NA"});
+}
+
+TEST_F(StorageAccessReportTest, Missing310PCacheDoesNotExposePartialCounts)
+{
+    MemMapDetail block{};
+    block.opType = Common::OpType::CUBE;
+    block.totalCycles = 100;
+    block.freq = 1000;
+    block.eventMap = {{10, 10}, {106, 10}};
+    pmu->MemMapDetails_ = {block};
+    StorageAccess310P storage(opInfo, pmu, calculator);
+    storage.StorageAccessToJson(true, false);
+    auto heatMap = storage.GetStorageAccessHeatMap().at("core_memory_map").at(0);
+    auto table = storage.GetStorageAccessTable().at("table_per_block").at(0);
+    EXPECT_EQ(heatMap.at("core_no"), "NA");
+    EXPECT_EQ(table.at("block_id"), "NA");
+    EXPECT_EQ(heatMap.at("L2cache"),
+        (json{{"hit", "NA"}, {"miss", "NA"}, {"total_request", "NA"}, {"hit_ratio", "NA"}}));
+    EXPECT_EQ(heatMap.at("advice"), json::array({"aicore compute usage lower than 20%"}));
+}
+
+TEST_F(StorageAccessReportTest, MixedA5ReportUsesEachSubCoresCycles)
+{
+    MemMapDetail block{};
+    block.blockId = 7;
+    block.opType = Common::OpType::MIX;
+    block.freq = 1650;
+    block.totalCycles = 1000;
+    block.cycMap = {{"Cube", 100}, {"Vector", 200}, {"Vector1", 400}};
+    block.eventMap = {{810, 25}, {1060, 30}, {1061, 10}};
+    block.eventMapVec0 = {{1281, 100}};
+    block.eventMapVec1 = {{1281, 200}};
+    opInfo->soc_ = "Ascend950PR_9599";
+    pmu->MemMapDetails_ = {block};
+    StorageAccessA5 storage(opInfo, pmu, calculator);
+    storage.StorageAccessToJson(true, true);
+    auto heatMap = storage.GetStorageAccessHeatMap().at("core_memory_map").at(0);
+    auto table = storage.GetStorageAccessTable().at("table_per_block").at(0);
+    EXPECT_EQ(heatMap.at("core_no"), "7");
+    EXPECT_EQ(table.at("block_id"), "7");
+    EXPECT_EQ(heatMap.at("memory_detail"), "1");
+    EXPECT_EQ(heatMap.at("Vector1"), (json{{"cycle", 200}, {"total_cycles", 400}, {"ratio", 50.0}}));
+    EXPECT_EQ(heatMap.at("L2cache").at("hit_ratio"), "75.000000");
+    EXPECT_FLOAT_EQ(storage.GetPipeLineRatio().at("Cube"), 25.0f);
+    EXPECT_FALSE(table.at("table_detail").empty());
+}
+
+TEST_F(StorageAccessReportTest, MixedA5SkipsInvalidCyclesButKeepsMeasuredZero)
+{
+    opInfo->soc_ = "Ascend950PR_9599";
+    MemMapDetail block{};
+    block.opType = Common::OpType::MIX;
+    block.freq = 1650;
+    block.totalCycles = 100;
+    block.cycMap = {{"Cube", 100}, {"Vector", 100}};
+    block.eventMap = {{810, 25}};
+    block.eventMapVec0 = {{1281, 50}};
+    auto missingEvent = block;
+    missingEvent.cycMap["Vector1"] = 100;
+    auto invalidEvent = missingEvent;
+    invalidEvent.eventMapVec1 = {{1281, 101}};
+    pmu->MemMapDetails_ = {block, missingEvent, invalidEvent};
+    StorageAccessA5 incomplete(opInfo, pmu, calculator);
+    incomplete.StorageAccessToJson(true, false);
+    const auto heatMaps = incomplete.GetStorageAccessHeatMap().at("core_memory_map");
+    for (const auto &heatMap : heatMaps) {
+        EXPECT_EQ(heatMap.at("Cube"), (json{{"cycle", 25}, {"total_cycles", 100}, {"ratio", 25.0}}));
+        EXPECT_EQ(heatMap.at("Vector"), (json{{"cycle", 50}, {"total_cycles", 100}, {"ratio", 50.0}}));
+        EXPECT_EQ(heatMap.at("Vector1"), (json{{"cycle", "NA"}, {"total_cycles", "NA"}, {"ratio", "NA"}}));
+        EXPECT_TRUE(heatMap.at("advice").empty());
+    }
+    EXPECT_EQ(incomplete.GetPipeLineRatio().count("Vector1"), 0U);
+
+    auto measured = missingEvent;
+    measured.eventMapVec1 = {{1281, 0}};
+    pmu->MemMapDetails_ = {measured};
+    StorageAccessA5 complete(opInfo, pmu, calculator);
+    complete.StorageAccessToJson(true, false);
+    const auto heatMap = complete.GetStorageAccessHeatMap().at("core_memory_map").at(0);
+    EXPECT_EQ(heatMap.at("Vector1"), (json{{"cycle", 0}, {"total_cycles", 100}, {"ratio", 0.0}}));
+    EXPECT_FLOAT_EQ(complete.GetPipeLineRatio().at("Vector1"), 0.0f);
+    EXPECT_EQ(heatMap.at("advice"), json::array({"aivector compute usage lower than 20%"}));
+}
+
+TEST_F(StorageAccessReportTest, CubeA5PipeAdviceIsLocalToEachBlock)
+{
+    opInfo->soc_ = "Ascend950PR_9599";
+    calculator = Utility::MakeUnique<PmuCalculatorA5>();
+    MemMapDetail active{};
+    active.blockId = 1;
+    active.opType = Common::OpType::CUBE;
+    active.freq = 1650;
+    active.totalCycles = 100;
+    active.eventMap = {{810, 25}, {1794, 50}, {1799, 0}};
+    auto idle = active;
+    idle.blockId = 2;
+    idle.eventMap[1794] = 0;
+    const auto expected = json::array({"MTE1 bandwidth utilization lower than 80% when active"});
+    for (bool activeFirst : {true, false}) {
+        pmu->MemMapDetails_ = activeFirst ? std::vector<MemMapDetail>{active, idle}
+                                        : std::vector<MemMapDetail>{idle, active};
+        StorageAccessA5 storage(opInfo, pmu, calculator);
+        storage.StorageAccessToJson(true, false);
+        const auto tables = storage.GetStorageAccessTable().at("table_per_block");
+        ASSERT_EQ(tables.size(), 2U);
+        EXPECT_EQ(tables.at(activeFirst ? 0 : 1).at("advice"), expected);
+        EXPECT_TRUE(tables.at(activeFirst ? 1 : 0).at("advice").empty());
+        EXPECT_EQ(storage.adviceInfoRecord_.count("MTE1 bandwidth utilization lower than 80%% when active"), 1U);
+    }
+}
+
+TEST_F(StorageAccessReportTest, A5CacheKeepsTheAvailableCountWhenTheOtherIsMissing)
+{
+    opInfo->soc_ = "Ascend950PR_9599";
+    MemMapDetail hitOnly{};
+    hitOnly.blockId = 1;
+    hitOnly.opType = Common::OpType::CUBE;
+    hitOnly.freq = 1650;
+    hitOnly.totalCycles = 100;
+    hitOnly.eventMap = {{810, 25}, {1060, 30}, {1061, Common::EMPTY_PMU_VALUE}};
+    auto missOnly = hitOnly;
+    missOnly.blockId = 2;
+    missOnly.eventMap = {{810, 25}, {1060, Common::EMPTY_PMU_VALUE}, {1061, 10}};
+    pmu->MemMapDetails_ = {hitOnly, missOnly};
+
+    StorageAccessA5 storage(opInfo, pmu, calculator);
+    storage.StorageAccessToJson(true, false);
+    const auto heatMaps = storage.GetStorageAccessHeatMap().at("core_memory_map");
+    ASSERT_EQ(heatMaps.size(), 2U);
+    EXPECT_EQ(heatMaps.at(0).at("L2cache"),
+        (json{{"hit", "30"}, {"miss", "NA"}, {"total_request", "NA"}, {"hit_ratio", "NA"}}));
+    EXPECT_EQ(heatMaps.at(1).at("L2cache"),
+        (json{{"hit", "NA"}, {"miss", "10"}, {"total_request", "NA"}, {"hit_ratio", "NA"}}));
+}
+
 TEST(DeviceDataParse, Execute_expect_success_with_one_kernel)
 {
     GlobalMockObject::verify();
