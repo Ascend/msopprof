@@ -17,15 +17,41 @@
 
 #include <gtest/gtest.h>
 #include "mockcpp/mockcpp.hpp"
+#include "communication/serializer.h"
 
 #define private public
 #define protected public
 #include "profiling/device/data_parse/dbi_parser.h"
+#include "log.h"
 #undef protected
 #undef private
 
 using namespace Profiling;
 using namespace Common;
+
+namespace {
+template <typename Record>
+std::string SerializeRecord(RecordType type, const Record &record)
+{
+    RecordHeader header{};
+    header.recordType = type;
+    return Communication::Serialize(header, record);
+}
+
+void ParseRecordPayload(DBIParser &parser, std::size_t key, DBIDataHeader header, const std::string &payload)
+{
+    using namespace ProfStub;
+    header.length = static_cast<uint32_t>(payload.size());
+    const ProfPacketHead head{ProfPacketType::DBI_DATA,
+        static_cast<uint32_t>(sizeof(header) + payload.size())};
+    const auto wire = Communication::Serialize(head, header) + payload;
+    Packet packet(key);
+    std::size_t index = 0;
+    ASSERT_EQ(packet.ProcessMsg(wire, index), PacketParseRet::SUCCESS);
+    ASSERT_EQ(index, wire.size());
+    parser.PacketHandler(key, packet.GetAskMsg());
+}
+}
 
 /**
  * |  用例集 | DBIParser
@@ -59,15 +85,19 @@ TEST(DBIParser, test_parse_load2dtranspose_record_expect_return_true)
 TEST(DBIParser, test_parse_load2dv2_record_expect_return_true)
 {
     DBIParser dbiParser("");
-    std::string buffer(sizeof(Load2DV2Record), 0);
     Load2DV2Record record{};
     record.srcMemType = MemType::L1;
     record.dstMemType = MemType::L0A;
-    if (memcpy_s(&buffer[0], sizeof(Load2DV2Record), &record, sizeof(Load2DV2Record)) != EOK) {
-        printf("memcpy_s failed\n");
-    }
-    std::size_t index = 0;
-    ASSERT_TRUE(dbiParser.ParseLoad2DV2Record(buffer, index, 0, 0));
+    record.mStep = 1;
+    record.kStep = 1;
+    DBIDataHeader header{};
+    header.count = 1;
+    ParseRecordPayload(dbiParser, 0, header, SerializeRecord(RecordType::LOAD_2DV2, record));
+    const auto &metrics = dbiParser.memoryChartMetrics_.at(0);
+    ASSERT_EQ(metrics.memoryRecords.size(), 1U);
+    EXPECT_EQ(metrics.memoryRecords.front().src, MemType::L1);
+    EXPECT_EQ(metrics.memoryRecords.front().dst, MemType::L0A);
+    EXPECT_EQ(metrics.memoryRecords.front().dstMemSize, LOAD_2D_MOV_SIZE);
 }
 
 /**
@@ -262,9 +292,238 @@ TEST(DBIParser, test_parse_movalign2d_record_expect_return_true)
     ASSERT_TRUE(dbiParser.ParseMovAlignV2Record(buffer, index, 0, 0));
 }
 
+namespace {
+void ParseDavRecord(DBIParser &dbiParser, RecordType type, const DmaMovNd2nzDavRecord &record, std::size_t key)
+{
+    RecordHeader header{};
+    header.recordType = type;
+    DBIDataHeader dataHeader{};
+    dataHeader.count = 1;
+    dataHeader.blockId = 7;
+    auto &metrics = dbiParser.memoryChartMetrics_[key];
+    ParseRecordPayload(dbiParser, key, dataHeader, Communication::Serialize(header, record));
+    const auto typeIndex = static_cast<uint32_t>(type);
+    EXPECT_EQ(metrics.typeProcessed[typeIndex], 1U);
+    EXPECT_EQ(metrics.typeFailed[typeIndex], 0U);
+    ASSERT_FALSE(metrics.memoryRecords.empty());
+    EXPECT_EQ(metrics.memoryRecords.front().blockId, dataHeader.blockId);
+}
+
+struct DavRecordCase {
+    uint8_t recordId;
+    RecordType expectedType;
+    bool smallC0;
+    uint16_t nValue;
+    uint32_t dValue;
+    uint64_t rowsPerMatrix;
+    uint64_t srcBytesPerRow;
+    uint64_t dstBytesPerRow;
+    uint64_t dstRowStride;
+    uint16_t dstZStride;
+};
+
+class DavRecordDispatch : public testing::TestWithParam<DavRecordCase> {};
+}
+
+TEST_P(DavRecordDispatch, parses_reported_type_and_preserves_row_order)
+{
+    const auto &test = GetParam();
+    DmaMovNd2nzDavRecord record{};
+    record.recordId = test.recordId;
+    record.dataType = DataType::DATA_B16;
+    record.srcMemType = MemType::GM;
+    record.dstMemType = MemType::L1;
+    record.src = 0x1000;
+    record.dst = 0x2000;
+    record.pc = 0x4000;
+    record.smallC0 = test.smallC0;
+    record.nValue = test.nValue;
+    record.dValue = test.dValue;
+    record.ndNum = 2;
+    const bool isDn = test.expectedType == RecordType::DMA_MOV_DN2NZ_D;
+    record.loop1SrcStride = isDn ? 32 : 64;
+    record.loop2DstStride = 2;
+    record.loop3DstStride = test.dstZStride;
+    record.loop4SrcStride = 960;
+    record.loop4DstStride = 256;
+
+    DBIDataHeader header{};
+    header.count = 1;
+    header.blockId = 7;
+    DBIParser parser("");
+    auto &metrics = parser.memoryChartMetrics_[0];
+    ParseRecordPayload(parser, 0, header, SerializeRecord(test.expectedType, record));
+    const auto expectedTypeIndex = static_cast<size_t>(test.expectedType);
+    EXPECT_EQ(metrics.typeProcessed[expectedTypeIndex], 1U);
+    EXPECT_EQ(metrics.typeFailed[expectedTypeIndex], 0U);
+    const auto &records = metrics.memoryRecords;
+    ASSERT_EQ(records.size(), test.rowsPerMatrix * record.ndNum);
+    const bool smallDn = test.smallC0 && isDn;
+    const uint64_t sourceRows = isDn ? test.dValue : test.nValue;
+    const uint64_t dstRows = ((test.dValue + 15) / 16) * test.nValue;
+    uint64_t sourceBytes = 0;
+    uint64_t destinationBytes = 0;
+    for (size_t i = 0; i < records.size(); ++i) {
+        SCOPED_TRACE(i);
+        const auto matrix = i / test.rowsPerMatrix;
+        const auto row = i % test.rowsPerMatrix;
+        EXPECT_EQ(records[i].blockId, header.blockId);
+        EXPECT_EQ(records[i].pc, record.pc);
+        EXPECT_EQ(records[i].src, record.srcMemType);
+        EXPECT_EQ(records[i].dst, record.dstMemType);
+        const uint64_t srcBase = record.src + matrix * 960;
+        const uint64_t dstBase = record.dst + matrix * 8192;
+        if (!test.smallC0) {
+            const auto z = row / test.nValue;
+            const auto n = row % test.nValue;
+            EXPECT_EQ(records[i].srcAddr, row < sourceRows ? srcBase + row * record.loop1SrcStride : 0U);
+            EXPECT_EQ(records[i].dstAddr, row < dstRows ? dstBase + z * test.dstZStride * 32 + n * 64 : 0U);
+            EXPECT_EQ(records[i].srcMemSize, row < sourceRows ? test.srcBytesPerRow : 0U);
+            EXPECT_EQ(records[i].dstMemSize, row < dstRows ? 32U : 0U);
+        } else {
+            EXPECT_EQ(records[i].srcAddr, srcBase + row * record.loop1SrcStride);
+            EXPECT_EQ(records[i].dstAddr, dstBase + row * test.dstRowStride);
+            EXPECT_EQ(records[i].srcMemSize, test.srcBytesPerRow);
+            EXPECT_EQ(records[i].dstMemSize, smallDn && row != 0 ? 0U : test.dstBytesPerRow);
+        }
+        sourceBytes += records[i].srcMemSize;
+        destinationBytes += records[i].dstMemSize;
+    }
+    if (!test.smallC0) {
+        EXPECT_EQ(sourceBytes, record.ndNum * sourceRows * test.srcBytesPerRow);
+        EXPECT_EQ(destinationBytes, record.ndNum * dstRows * 32U);
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(NdDnAndC0Modes, DavRecordDispatch, testing::Values(
+    DavRecordCase{1, RecordType::DMA_MOV_ND2NZ_DAV, false, 8, 23, 16, 46, 32, 64, 37},
+    DavRecordCase{1, RecordType::DMA_MOV_ND2NZ_DAV, false, 8, 23, 16, 46, 32, 64, 47},
+    DavRecordCase{0, RecordType::DMA_MOV_DN2NZ_D, false, 8, 23, 23, 16, 32, 64, 37},
+    DavRecordCase{0, RecordType::DMA_MOV_DN2NZ_D, false, 8, 23, 23, 16, 32, 64, 47},
+    DavRecordCase{0, RecordType::DMA_MOV_DN2NZ_D, false, 8, 2, 8, 16, 32, 64, 1},
+    DavRecordCase{1, RecordType::DMA_MOV_ND2NZ_DAV, true, 8, 3, 8, 6, 8, 8, 1},
+    DavRecordCase{0, RecordType::DMA_MOV_DN2NZ_D, true, 8, 3, 3, 16, 64, 0, 1},
+    DavRecordCase{0, RecordType::DMA_MOV_DN2NZ_D, true, 7, 3, 3, 14, 64, 0, 1},
+    DavRecordCase{1, RecordType::DMA_MOV_ND2NZ_DAV, false, 1, 16, 1, 32, 32, 64, 1},
+    DavRecordCase{1, RecordType::DMA_MOV_ND2NZ_DAV, false, 1, 24, 2, 48, 32, 64, 1}));
+
+TEST(DBIParser, consumes_empty_dav_transfers_and_keeps_the_next_record)
+{
+    DmaMovNd2nzDavRecord transfer{};
+    transfer.recordId = 0; // DN
+    transfer.dataType = DataType::DATA_B16;
+    transfer.srcMemType = MemType::GM;
+    transfer.dstMemType = MemType::L1;
+    transfer.ndNum = 1;
+    transfer.nValue = 1;
+    transfer.dValue = 1;
+
+    auto noMatrix = transfer;
+    noMatrix.ndNum = 0;
+    auto noN = transfer;
+    noN.nValue = 0;
+    auto noD = transfer;
+    noD.dValue = 0;
+    transfer.pc = 0x4000;
+    transfer.src = 0x1000;
+    transfer.dst = 0x2000;
+
+    constexpr auto recordType = RecordType::DMA_MOV_DN2NZ_D;
+    DBIDataHeader header{};
+    header.count = 4;
+    header.blockId = 7;
+    DBIParser parser("");
+    auto &metrics = parser.memoryChartMetrics_[0];
+    const auto payload = SerializeRecord(recordType, noMatrix) + SerializeRecord(recordType, noN) +
+        SerializeRecord(recordType, noD) + SerializeRecord(recordType, transfer);
+    ParseRecordPayload(parser, 0, header, payload);
+
+    const auto typeIndex = static_cast<size_t>(RecordType::DMA_MOV_DN2NZ_D);
+    EXPECT_EQ(metrics.typeProcessed[typeIndex], 4U);
+    EXPECT_EQ(metrics.typeFailed[typeIndex], 0U);
+    EXPECT_EQ(metrics.droppedRecord, 0U);
+    ASSERT_EQ(metrics.memoryRecords.size(), 1U);
+    const auto &record = metrics.memoryRecords.front();
+    EXPECT_EQ(record.blockId, header.blockId);
+    EXPECT_EQ(record.pc, transfer.pc);
+    EXPECT_EQ(record.srcAddr, transfer.src);
+    EXPECT_EQ(record.dstAddr, transfer.dst);
+    EXPECT_EQ(record.srcMemSize, 2U);
+    EXPECT_EQ(record.dstMemSize, 32U);
+}
+
+TEST(DBIParser, rejects_unknown_dav_width_without_losing_following_records)
+{
+    DmaMovNd2nzDavRecord record{};
+    record.nValue = 1;
+    record.dValue = 2;
+    record.ndNum = 1;
+    record.srcMemType = MemType::GM;
+    record.dstMemType = MemType::L1;
+    constexpr auto recordType = RecordType::DMA_MOV_ND2NZ_DAV;
+    record.dataType = static_cast<DataType>(0xff);
+    auto payload = SerializeRecord(recordType, record);
+    for (auto type : {DataType::DATA_B8, DataType::DATA_B16, DataType::DATA_B32}) {
+        record.dataType = type;
+        payload += SerializeRecord(recordType, record);
+    }
+
+    DBIParser parser("");
+    DBIDataHeader header{};
+    header.count = 4;
+    ParseRecordPayload(parser, 0, header, payload);
+    const auto &metrics = parser.memoryChartMetrics_.at(0);
+    const auto typeIndex = static_cast<size_t>(RecordType::DMA_MOV_ND2NZ_DAV);
+    EXPECT_EQ(metrics.invalidParam, 1U);
+    EXPECT_EQ(metrics.typeProcessed[typeIndex], 4U);
+    EXPECT_EQ(metrics.typeFailed[typeIndex], 1U);
+    EXPECT_EQ(metrics.droppedRecord, 0U);
+    ASSERT_EQ(metrics.memoryRecords.size(), 3U);
+    EXPECT_EQ(metrics.memoryRecords[0].srcMemSize, 2U);
+    EXPECT_EQ(metrics.memoryRecords[1].srcMemSize, 4U);
+    EXPECT_EQ(metrics.memoryRecords[2].srcMemSize, 8U);
+    for (const auto &entry : metrics.memoryRecords) {
+        EXPECT_EQ(entry.dstMemSize, 32U);
+    }
+}
+
+template <typename T>
+class DBIRecordLogTest : public testing::Test {};
+
+using DBIRecordLogTypes = testing::Types<MemRecord, MovRecord, LoadMX2DV2Record, MovV2Record, Set2DRecord,
+    Load2DV2Record, Load2DV2DecRecord, Load2DTransposeRecord, DmaMovNd2nzRecord, DmaMovNd2nzDavRecord,
+    MovAlignRecord, MovAlignV2Record, DmaMovRecord, FixL0CGMRecord, NdDMAOut2UbRecord, LoadStoreRecord, AtomRedRecord>;
+TYPED_TEST_SUITE(DBIRecordLogTest, DBIRecordLogTypes);
+
+TYPED_TEST(DBIRecordLogTest, record_log_respects_info_and_debug_levels)
+{
+    using namespace Utility;
+    TypeParam record{};
+    record.pc = 0x4000;
+    auto &log = Log::GetLog();
+    const auto oldLevel = log.GetLogLv();
+    std::string infoOutput;
+    std::string debugOutput;
+    {
+        LogCaptureGuard capture(&infoOutput);
+        log.lv_ = LogLv::INFO;
+        DBIHelper::Instance().PrintRecord(record);
+    }
+    {
+        LogCaptureGuard capture(&debugOutput);
+        log.lv_ = LogLv::DEBUG;
+        DBIHelper::Instance().PrintRecord(record);
+    }
+    log.lv_ = oldLevel;
+    EXPECT_TRUE(infoOutput.empty());
+    EXPECT_NE(debugOutput.find("DBI record "), std::string::npos);
+    const char *expectedField = std::is_same<TypeParam, FixL0CGMRecord>::value ? "nSize:0" : "pc:0x4000";
+    EXPECT_NE(debugOutput.find(expectedField), std::string::npos);
+}
+
 /**
  * |  用例集 | DBIParser
- * | 测试函数 | ParseDmaMovNd2nzDavRecord
+ * | 测试函数 | ParseMemoryChart
  * |  用例名  | test_parse_dma_mov_nd2nz_dav_record_normal_mode_expect_return_true
  * | 用例描述 | 输入有效值，返回true
  */
@@ -288,13 +547,7 @@ TEST(DBIParser, test_parse_dma_mov_nd2nz_dav_record_normal_mode_expect_return_tr
     record.loop3DstStride = 16;
     record.loop4SrcStride = 32;
     record.loop4DstStride = 64;
-    std::string buffer(sizeof(DmaMovNd2nzDavRecord), 0);
-    if (memcpy_s(&buffer[0], sizeof(DmaMovNd2nzDavRecord), &record, sizeof(DmaMovNd2nzDavRecord)) != EOK) {
-        printf("memcpy_s failed\n");
-    }
-    std::size_t index = 0;
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 0);
-    ASSERT_TRUE(dbiParser.ParseDmaMovNd2nzDavRecord(buffer, index, 0, 0));
+    ParseDavRecord(dbiParser, RecordType::DMA_MOV_ND2NZ_DAV, record, 0);
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 6);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[5].srcMemSize, 10);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[5].dstMemSize, 32);
@@ -304,7 +557,7 @@ TEST(DBIParser, test_parse_dma_mov_nd2nz_dav_record_normal_mode_expect_return_tr
 
 /**
  * |  用例集 | DBIParser
- * | 测试函数 | ParseDmaMovNd2nzDavRecord
+ * | 测试函数 | ParseMemoryChart
  * |  用例名  | test_parse_dma_mov_nd2nz_dav_record_small_c0_mode_expect_return_true
  * | 用例描述 | 输入有效值，返回true
  */
@@ -325,13 +578,7 @@ TEST(DBIParser, test_parse_dma_mov_nd2nz_dav_record_small_c0_mode_expect_return_
     record.nValue = 5;
     record.loop1SrcStride = 6;
     record.loop4DstStride = 4;
-    std::string buffer(sizeof(DmaMovNd2nzDavRecord), 0);
-    if (memcpy_s(&buffer[0], sizeof(DmaMovNd2nzDavRecord), &record, sizeof(DmaMovNd2nzDavRecord)) != EOK) {
-        printf("memcpy_s failed\n");
-    }
-    std::size_t index = 0;
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 0);
-    ASSERT_TRUE(dbiParser.ParseDmaMovNd2nzDavRecord(buffer, index, 0, 0));
+    ParseDavRecord(dbiParser, RecordType::DMA_MOV_ND2NZ_DAV, record, 0);
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 5);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[4].srcMemSize, 6);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[4].dstMemSize, 8);
@@ -385,7 +632,7 @@ TEST(DBIParser, test_parse_mov_align2d_record_with_unaligned_ub_to_gm_expect_par
 
 /**
  * |  用例集 | DBIParser
- * | 测试函数 | ParseDmaMovDn2nzDavRecord
+ * | 测试函数 | ParseMemoryChart
  * |  用例名  | test_parse_dma_mov_dn2nz_dav_expect_parse_correct
  * | 用例描述 | 输入有效值，返回true
  */
@@ -394,7 +641,6 @@ TEST(DBIParser, test_parse_dma_mov_dn2nz_dav_expect_parse_correct)
 {
     DBIParser dbiParser("");
 
-    std::string buffer(sizeof(DmaMovNd2nzDavRecord), 0);
     uint32_t key = 0;
     ASSERT_EQ(dbiParser.memoryChartMetrics_[key].memoryRecords.size(), 0); // manual insert key into chart metrics
     DmaMovNd2nzDavRecord record{};
@@ -404,7 +650,7 @@ TEST(DBIParser, test_parse_dma_mov_dn2nz_dav_expect_parse_correct)
     record.nValue = 8;
     record.ndNum = 2;
     record.loop2DstStride = 2;
-    record.loop3DstStride = 512;
+    record.loop3DstStride = 37;
     record.loop4DstStride = 256;
     record.smallC0 = 0;
     record.srcMemType = MemType::GM;
@@ -413,14 +659,14 @@ TEST(DBIParser, test_parse_dma_mov_dn2nz_dav_expect_parse_correct)
     record.src = 0x1000;
     record.dst = 0x2000;
     record.pc = 0x4000;
-    if (memcpy_s(&buffer[0], sizeof(DmaMovNd2nzDavRecord), &record, sizeof(DmaMovNd2nzDavRecord)) != EOK) {
-        printf("memcpy_s failed\n");
-    }
-    std::size_t index = 0;
-    ASSERT_TRUE(dbiParser.ParseDmaMovDn2nzDavRecord(buffer, index, key, 0));
+    ParseDavRecord(dbiParser, RecordType::DMA_MOV_DN2NZ_D, record, key);
     ASSERT_EQ(dbiParser.memoryChartMetrics_[key].memoryRecords.size(), record.dValue * record.ndNum);
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[0].srcMemSize, record.nValue * 2); // b16
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[1].dstMemSize, 64);
+    const auto &records = dbiParser.memoryChartMetrics_[key].memoryRecords;
+    EXPECT_EQ(records[1].dstAddr, record.dst + 64);
+    EXPECT_EQ(records[1].dstMemSize, 32U);
+    EXPECT_EQ(records[record.nValue].dstAddr, record.dst + 37 * 32);
+    EXPECT_EQ(records[record.nValue].dstMemSize, 32U);
 }
 /**
  * |  用例集 | DBIParser
@@ -490,7 +736,6 @@ TEST(DBIParser, test_parse_load2dv2dec_record_expect_return_true)
 TEST(DBIParser, test_parse_LD_load_store_record_expect_return_true)
 {
     DBIParser dbiParser("");
-    std::string buffer(sizeof(LoadStoreRecord), 0);
     LoadStoreRecord record{};
     record.reg = 0x110000;
     record.addr = 0x100000;
@@ -500,14 +745,22 @@ TEST(DBIParser, test_parse_LD_load_store_record_expect_return_true)
     record.simtType = SimtType::LD;
     record.dataType = OperandType::DATA_B64;
 
-    if (memcpy_s(&buffer[0], sizeof(LoadStoreRecord), &record, sizeof(LoadStoreRecord)) != EOK) {
-        printf("memcpy_s failed\n");
-    }
-    std::size_t index = 0;
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 0);
-    ASSERT_TRUE(dbiParser.ParseLoadStoreRecord(buffer, index, 0, 0));
-    std::cout << dbiParser.IsLoadOperation(record) << std::endl;
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 1);
+    Load2DV2Record next{};
+    next.srcMemType = MemType::L1;
+    next.dstMemType = MemType::L0A;
+    next.pc = 0x4000;
+    DBIDataHeader header{};
+    header.count = 2;
+    const auto payload = SerializeRecord(RecordType::SIMT_LOAD_STORE, record) +
+        SerializeRecord(RecordType::LOAD_2DV2, next);
+    ParseRecordPayload(dbiParser, 0, header, payload);
+    const auto &metrics = dbiParser.memoryChartMetrics_.at(0);
+    EXPECT_EQ(metrics.typeProcessed[static_cast<size_t>(RecordType::SIMT_LOAD_STORE)], 1U);
+    EXPECT_EQ(metrics.typeProcessed[static_cast<size_t>(RecordType::LOAD_2DV2)], 1U);
+    EXPECT_EQ(metrics.droppedRecord, 0U);
+    ASSERT_EQ(metrics.memoryRecords.size(), 2U);
+    EXPECT_EQ(metrics.memoryRecords.back().pc, next.pc);
+    EXPECT_EQ(metrics.memoryRecords.back().dst, MemType::L0A);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[0].srcMemSize, 8);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[0].dstMemSize, 8);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[0].src, MemType::GM);
@@ -519,7 +772,6 @@ TEST(DBIParser, test_parse_LD_load_store_record_expect_return_true)
 TEST(DBIParser, test_parse_ST_load_store_record_expect_return_true)
 {
     DBIParser dbiParser("");
-    std::string buffer(sizeof(LoadStoreRecord), 0);
     LoadStoreRecord record{};
     record.reg = 0x110000;
     record.addr = 0x100000;
@@ -529,12 +781,9 @@ TEST(DBIParser, test_parse_ST_load_store_record_expect_return_true)
     record.simtType = SimtType::ST;
     record.dataType = OperandType::DATA_B64;
 
-    if (memcpy_s(&buffer[0], sizeof(LoadStoreRecord), &record, sizeof(LoadStoreRecord)) != EOK) {
-        printf("memcpy_s failed\n");
-    }
-    std::size_t index = 0;
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 0);
-    ASSERT_TRUE(dbiParser.ParseLoadStoreRecord(buffer, index, 0, 0));
+    DBIDataHeader header{};
+    header.count = 1;
+    ParseRecordPayload(dbiParser, 0, header, SerializeRecord(RecordType::SIMT_LOAD_STORE, record));
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 1);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[0].srcMemSize, 8);
     EXPECT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords[0].dstMemSize, 8);
@@ -547,7 +796,6 @@ TEST(DBIParser, test_parse_ST_load_store_record_expect_return_true)
 TEST(DBIParser, test_parse_ATOM_GM_record_expect_return_true)
 {
     DBIParser dbiParser("");
-    std::string buffer(sizeof(AtomRedRecord), 0);
     AtomRedRecord record{};
     record.src = 0x100000;           // 内存地址
     record.dst = 0x110000;           // 寄存器地址
@@ -557,12 +805,9 @@ TEST(DBIParser, test_parse_ATOM_GM_record_expect_return_true)
     record.simtType = SimtType::ATOM;
     record.dataType = OperandType::DATA_S32;
 
-    if (memcpy_s(&buffer[0], sizeof(AtomRedRecord), &record, sizeof(AtomRedRecord)) != EOK) {
-        printf("memcpy_s failed\n");
-    }
-    std::size_t index = 0;
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 0);
-    ASSERT_TRUE(dbiParser.ParseAtomRedRecord(buffer, index, 0, 0));
+    DBIDataHeader header{};
+    header.count = 1;
+    ParseRecordPayload(dbiParser, 0, header, SerializeRecord(RecordType::SIMT_ATOM_RED, record));
     // ATOM 是读-修改-写操作，应该产生两个内存记录：读取路径和写回路径
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 2);
 
@@ -582,7 +827,6 @@ TEST(DBIParser, test_parse_ATOM_GM_record_expect_return_true)
 TEST(DBIParser, test_parse_RED_UB_record_expect_return_true)
 {
     DBIParser dbiParser("");
-    std::string buffer(sizeof(AtomRedRecord), 0);
     AtomRedRecord record{};
     record.src = 0x80000;            // UB 内存地址
     record.dst = 0x110000;           // 寄存器地址
@@ -592,12 +836,9 @@ TEST(DBIParser, test_parse_RED_UB_record_expect_return_true)
     record.simtType = SimtType::RED;
     record.dataType = OperandType::DATA_S64;
 
-    if (memcpy_s(&buffer[0], sizeof(AtomRedRecord), &record, sizeof(AtomRedRecord)) != EOK) {
-        printf("memcpy_s failed\n");
-    }
-    std::size_t index = 0;
-    ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 0);
-    ASSERT_TRUE(dbiParser.ParseAtomRedRecord(buffer, index, 0, 0));
+    DBIDataHeader header{};
+    header.count = 1;
+    ParseRecordPayload(dbiParser, 0, header, SerializeRecord(RecordType::SIMT_ATOM_RED, record));
     // RED 是读-修改操作，应该产生一个内存记录
     ASSERT_EQ(dbiParser.memoryChartMetrics_[0].memoryRecords.size(), 1);
 

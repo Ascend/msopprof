@@ -410,6 +410,9 @@ std::ostream &operator<<(std::ostream &os, AtomRedRecord const &record)
 template<typename T>
 void DBIHelper::PrintRecord(const T &record) const
 {
+    if (Log::GetLog().GetLogLv() > LogLv::DEBUG) {
+        return;
+    }
     std::ostringstream oss;
     oss << "DBI record " << record;
     LogDebug("%s", oss.str().c_str());

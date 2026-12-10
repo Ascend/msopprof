@@ -338,27 +338,37 @@ void CheckDmaPadding()
     Record record {};
     record.src = 1024;
     record.dst = 2048;
-    record.nBurst = 2;
+    record.lenBurst = 1;
     record.srcStride = 1;
     record.dstStride = 1;
     MemRecord memory {};
+    auto &ranges = parser.memoryChartMetrics_[0].memoryRecords;
     const std::vector<uint64_t> scales = {32, 16, 8, 4, 2, 8, 4, 2};
     for (size_t i = 0; i < scales.size(); ++i) {
         record.padMode = static_cast<PadMode>(i + 1);
-        EXPECT_EQ(parser.CalcPadModeSize(record), 2 * MOV_LOCAL_BLOCK_SIZE / scales[i]);
-        EXPECT_TRUE(parser.ParseDmaMovWithPadMode(0, record, memory));
-        if (i < 5) {
-            EXPECT_EQ(memory.srcAddr, 1024U);
-            EXPECT_EQ(memory.srcMemSize, 2 * MOV_LOCAL_BLOCK_SIZE / scales[i]);
-            EXPECT_EQ(memory.dstMemSize, MOV_LOCAL_BLOCK_SIZE);
-        } else {
-            EXPECT_EQ(memory.dstAddr, 2048U);
-            EXPECT_EQ(memory.dstMemSize, 2 * MOV_LOCAL_BLOCK_SIZE / scales[i]);
-            EXPECT_EQ(memory.srcMemSize, MOV_LOCAL_BLOCK_SIZE);
+        const bool packedSource = i < 5;
+        const auto packedSize = MOV_LOCAL_BLOCK_SIZE / scales[i];
+        for (uint16_t count : {0, 1, 2}) {
+            ranges.clear();
+            record.nBurst = count;
+            ASSERT_TRUE(parser.ParseDmaMovWithPadMode(0, record, memory));
+            ASSERT_EQ(ranges.size(), count);
+            uint64_t readBytes = 0;
+            uint64_t writeBytes = 0;
+            for (size_t burst = 0; burst < ranges.size(); ++burst) {
+                EXPECT_EQ(ranges[burst].srcAddr, packedSource ? (burst == 0 ? 1024U : 0U) : 1024U + burst * 64U);
+                EXPECT_EQ(ranges[burst].dstAddr, packedSource ? 2048U + burst * 64U : (burst == 0 ? 2048U : 0U));
+                const auto packedBytes = burst == 0 ? count * packedSize : 0;
+                EXPECT_EQ(ranges[burst].srcMemSize, packedSource ? packedBytes : MOV_LOCAL_BLOCK_SIZE);
+                EXPECT_EQ(ranges[burst].dstMemSize, packedSource ? MOV_LOCAL_BLOCK_SIZE : packedBytes);
+                readBytes += ranges[burst].srcMemSize;
+                writeBytes += ranges[burst].dstMemSize;
+            }
+            EXPECT_EQ(readBytes, count * (packedSource ? packedSize : MOV_LOCAL_BLOCK_SIZE));
+            EXPECT_EQ(writeBytes, count * (packedSource ? MOV_LOCAL_BLOCK_SIZE : packedSize));
         }
     }
     record.padMode = static_cast<PadMode>(0);
-    EXPECT_EQ(parser.CalcPadModeSize(record), 2 * MOV_LOCAL_BLOCK_SIZE);
     EXPECT_FALSE(parser.ParseDmaMovWithPadMode(0, record, memory));
     EXPECT_EQ(parser.memoryChartMetrics_[0].invalidParam, 1U);
 }
@@ -367,6 +377,45 @@ TEST(DeviceDataHandler, dma_and_mov_v2_padding_modes_preserve_transfer_sizes)
 {
     CheckDmaPadding<DmaMovRecord>();
     CheckDmaPadding<MovV2Record>();
+}
+
+TEST(DeviceDataHandler, gm_padding_counts_one_request_and_one_cold_cache_miss_per_transfer)
+{
+    DBIParser parser("");
+    auto &records = parser.memoryChartMetrics_[0].memoryRecords;
+    DmaMovRecord transfer{};
+    transfer.padMode = PadMode::PAD_MODE2;
+    transfer.nBurst = 2;
+    transfer.lenBurst = 1;
+    transfer.dstStride = 1;
+    transfer.src = 0x1000;
+    transfer.dst = 0x2000;
+    MemRecord memory{};
+    memory.src = MemType::GM;
+    memory.dst = MemType::L1;
+    memory.pc = 0x4000;
+    ASSERT_TRUE(parser.ParseDmaMovWithPadMode(0, transfer, memory));
+    ASSERT_EQ(records.size(), 2U);
+    EXPECT_EQ(records[0].dstAddr, 0x2000U);
+    EXPECT_EQ(records[1].dstAddr, 0x2040U);
+    EXPECT_EQ(records[0].srcMemSize + records[1].srcMemSize, 4U);
+    EXPECT_EQ(records[0].dstMemSize + records[1].dstMemSize, 64U);
+
+    DataHandlerOf910B handler;
+    handler.memMapDetail_.resize(1);
+    std::map<uint64_t, std::map<std::string, uint64_t>> sizes;
+    handler.Statics(records, sizes);
+    EXPECT_EQ(sizes[0][GM_TO_L1_DATA], 4U);
+    EXPECT_EQ(handler.memMapDetail_[0].ApiDataTransVolume_[GM_TO_L1], 1U);
+    auto gm = std::make_shared<GM>("GM", 512);
+    L2Cache cache{{"L2Cache", gm, gm, 4, 1, 512, CachePolicy::LRU, true, true}};
+    cache.Modeling(records);
+    const auto &stat = cache.GetPcBasedCacheData().at(memory.pc);
+    EXPECT_TRUE(stat.isValid);
+    EXPECT_EQ(stat.miss, 1U);
+    EXPECT_EQ(stat.hit, 0U);
+    cache.Modeling(records);
+    EXPECT_EQ(cache.GetPcBasedCacheData().at(memory.pc).hit, 1U);
 }
 
 TEST(HotSpotBoundary, source_and_instruction_json_distinguish_sampling_and_cache_metrics)

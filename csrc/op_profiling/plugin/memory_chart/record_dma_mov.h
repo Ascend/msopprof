@@ -124,7 +124,8 @@ AICORE_FUNC_HEAD void RecordDmaMovNdOrDn2nzDavEvent(RecordFixParams &&fixParams,
     record.srcMemType = srcMemType;
     record.dstMemType = dstMemType;
     record.dataType = dataType;
-    DumpRecord<DmaMovNd2nzDavRecord, RecordType::DMA_MOV_ND2NZ_DAV>(fixParams.memInfo, record);
+    constexpr RecordType recordType = recordId == 0 ? RecordType::DMA_MOV_DN2NZ_D : RecordType::DMA_MOV_ND2NZ_DAV;
+    DumpRecord<DmaMovNd2nzDavRecord, recordType>(fixParams.memInfo, record);
 }
 
 template<MemType srcMemType, MemType dstMemType, DataType dataType>

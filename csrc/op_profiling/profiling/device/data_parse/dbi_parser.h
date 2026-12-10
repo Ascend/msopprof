@@ -21,7 +21,6 @@
 #include <vector>
 #include <map>
 #include <mutex>
-#include <functional>
 #include <unordered_map>
 #include <atomic>
 #include "common/dbi_defs.h"
@@ -41,8 +40,6 @@ public:
     ~DBIParser() { WaitParseTask(); }
     void ParsePacket(std::size_t clientId, std::string &&msg);
     void WaitParseTask();
-    void InitializeMovRecordParserFunctions();
-    void InitializeRecordParserFunctions();
 
 private:
     enum class State {
@@ -131,11 +128,9 @@ private:
     }
 
     template<typename T>
-    uint64_t CalcPadModeSize(T const &record) const
+    uint64_t CalcPadModeBurstSize(T const &record) const
     {
         using namespace Common;
-        static_assert(std::is_same<T, DmaMovRecord>::value || std::is_same<T, MovV2Record>::value,
-                      "Record type doesn't support to calculate pad mode size.");
         static const std::map<PadMode, uint64_t> SCALE_MAP = {
             {PadMode::PAD_MODE1, 32},
             {PadMode::PAD_MODE2, 16},
@@ -146,11 +141,7 @@ private:
             {PadMode::PAD_MODE7, 4},
             {PadMode::PAD_MODE8, 2}
         };
-        auto it = SCALE_MAP.find(record.padMode);
-        if (it != SCALE_MAP.cend()) {
-            return static_cast<uint64_t>(record.nBurst) * (MOV_LOCAL_BLOCK_SIZE / it->second);
-        }
-        return static_cast<uint64_t>(record.nBurst) * MOV_LOCAL_BLOCK_SIZE;
+        return MOV_LOCAL_BLOCK_SIZE / SCALE_MAP.at(record.padMode);
     }
 
     template<typename T>
@@ -161,36 +152,26 @@ private:
         static_assert(std::is_same<T, DmaMovRecord>::value || std::is_same<T, MovV2Record>::value,
                       "Record type doesn't support to parse dma mov instruction with pad mode");
 
-        if (record.padMode >= PadMode::PAD_MODE1 && record.padMode <= PadMode::PAD_MODE5) {
-            /// PAD_MODE1 到 PAD_MODE5 源地址的数据都是连续排布并且 lenBurst 必须是 1
-            memRec.srcAddr = record.src;
-            memRec.srcMemSize = CalcPadModeSize(record);
-
-            for (uint64_t idx = 0; idx < record.nBurst; ++idx) {
-                uint64_t dstLen = MOV_LOCAL_BLOCK_SIZE;
-                uint64_t dstGap = static_cast<uint64_t>(record.dstStride) * MOV_LOCAL_BLOCK_SIZE;
-                uint64_t dstAddr = SafeAdd(record.dst, idx * (dstLen + dstGap), __FUNCTION__);
-                memRec.dstAddr = dstAddr;
-                memRec.dstMemSize = dstLen;
-            }
-            Emplace(key, memRec);
-        } else if (record.padMode >= PadMode::PAD_MODE6 && record.padMode <= PadMode::PAD_MODE8) {
-            /// PAD_MODE6 到 PAD_MODE8 目的地址的数据都是连续排布并且 lenBurst 必须是 1
-            memRec.dstAddr = record.dst;
-            memRec.dstMemSize = CalcPadModeSize(record);
-
-            for (uint64_t idx = 0; idx < record.nBurst; ++idx) {
-                uint64_t srcLen = MOV_LOCAL_BLOCK_SIZE;
-                uint64_t srcGap = static_cast<uint64_t>(record.srcStride) * MOV_LOCAL_BLOCK_SIZE;
-                uint64_t srcAddr = SafeAdd(record.src, idx * (srcLen + srcGap), __FUNCTION__);
-                memRec.srcAddr = srcAddr;
-                memRec.srcMemSize = srcLen;
-            }
-            Emplace(key, memRec);
-        } else {
+        if (record.padMode < PadMode::PAD_MODE1 || record.padMode > PadMode::PAD_MODE8) {
             std::lock_guard<std::mutex> lock(parseMutex_);
             ++memoryChartMetrics_[key].invalidParam;
             return false;
+        }
+
+        // Record the contiguous side once so GM requests and L2 see the complete range.
+        const bool packedSource = record.padMode <= PadMode::PAD_MODE5;
+        const uint64_t packedBytes = CalcPadModeBurstSize(record) * record.nBurst;
+        const uint64_t stride = packedSource ? record.dstStride : record.srcStride;
+        const uint64_t localStep = MOV_LOCAL_BLOCK_SIZE * (1 + stride);
+        for (uint64_t idx = 0; idx < record.nBurst; ++idx) {
+            const uint64_t packedSize = idx == 0 ? packedBytes : 0;
+            memRec.srcAddr = packedSource ? (idx == 0 ? record.src : 0) :
+                SafeAdd(record.src, idx * localStep, __FUNCTION__);
+            memRec.dstAddr = packedSource ? SafeAdd(record.dst, idx * localStep, __FUNCTION__) :
+                (idx == 0 ? record.dst : 0);
+            memRec.srcMemSize = packedSource ? packedSize : MOV_LOCAL_BLOCK_SIZE;
+            memRec.dstMemSize = packedSource ? MOV_LOCAL_BLOCK_SIZE : packedSize;
+            Emplace(key, memRec);
         }
         return true;
     }
@@ -205,14 +186,9 @@ private:
     bool ParseDmaMovNd2nzRecord(const std::string &buffer, std::size_t &index, std::size_t key,
                                 uint16_t blockId);
     bool ParseMovV2Record(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
-    bool ParseDmaMovNd2nzDavRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
-    bool ParseDmaMovDn2nzDavRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
     template <bool isSrcNd>
-    void ParseDmaMovNdOrDn2nzDavRecordSmallC0Mode(const Common::DmaMovNd2nzDavRecord &record,
-                                                  std::size_t key, uint16_t blockId);
-    template <bool isSrcNd>
-    void ParseDmaMovNdOrDn2nzDavRecordNormalMode(const Common::DmaMovNd2nzDavRecord &record,
-                                                            std::size_t key, uint16_t blockId);
+    bool ParseDmaMovNdOrDn2nzDavRecord(const std::string &buffer, std::size_t &index,
+                                     std::size_t key, uint16_t blockId);
     bool ParseMovFpRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
     bool ParseLoad2DTransposeRecord(const std::string &buffer, std::size_t &index, std::size_t key,
                                            uint16_t blockId);
@@ -249,9 +225,6 @@ private:
     std::size_t nextSampleKey_{1};
     std::unordered_map<std::size_t, MemoryChartMetrics> memoryChartMetrics_;
     std::string outputPath_;
-    std::map<Common::RecordType,
-        std::function<bool(const std::string &, std::size_t &, std::size_t, uint16_t blockId)>>
-        recordParserFunc_;
     std::mutex parseMutex_;
     Utility::ThreadPool pool_;
     State started_{State::INITED};

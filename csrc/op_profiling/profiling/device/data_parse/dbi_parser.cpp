@@ -34,6 +34,19 @@ constexpr uint64_t MOV_32_BYTE = 32UL;
 constexpr uint32_t DEFAULT_THREAD_NUM = 8;
 constexpr uint32_t MAX_THREAD_USAGE_RATIO = 10; // 10%
 
+namespace {
+template <typename T>
+MemRecord MakeMemRecord(const T &record, uint16_t blockId)
+{
+    MemRecord memRec{};
+    memRec.pc = record.pc;
+    memRec.src = record.srcMemType;
+    memRec.dst = record.dstMemType;
+    memRec.blockId = blockId;
+    return memRec;
+}
+}
+
 template<uint64_t alignSize>
 inline uint64_t AlignToCeil(uint64_t value)
 {
@@ -68,6 +81,28 @@ void DBIParser::ParseMemoryChart(std::size_t key, const std::string &msg, const 
     if (dbiDataHeader.count == 0) {
         return;
     }
+    using RecordParser = bool (DBIParser::*)(const std::string &, std::size_t &, std::size_t, uint16_t);
+    static const std::map<RecordType, RecordParser> RECORD_PARSERS = {
+        {RecordType::MOV_A5, &DBIParser::ParseMovA5Record},
+        {RecordType::MOV_V2_A5, &DBIParser::ParseMovV2Record},
+        {RecordType::DMA_MOV, &DBIParser::ParseDmaMovRecord},
+        {RecordType::MOV_ALIGN, &DBIParser::ParseMovAlignRecord},
+        {RecordType::MOV_ALIGN_V2, &DBIParser::ParseMovAlignV2Record},
+        {RecordType::DMA_MOV_ND2NZ, &DBIParser::ParseDmaMovNd2nzRecord},
+        {RecordType::MOV_FP, &DBIParser::ParseMovFpRecord},
+        {RecordType::FIX_L0C_TO_OUT, &DBIParser::ParseFixL0CGMRecord},
+        {RecordType::DMA_MOV_ND2NZ_DAV, &DBIParser::ParseDmaMovNdOrDn2nzDavRecord<true>},
+        {RecordType::DMA_MOV_DN2NZ_D, &DBIParser::ParseDmaMovNdOrDn2nzDavRecord<false>},
+        {RecordType::LOAD_L1_TO_L0B_2D_TRANSPOSE, &DBIParser::ParseLoad2DTransposeRecord},
+        {RecordType::LOAD_2D, &DBIParser::ParseLoad2dRecord},
+        {RecordType::LOAD_2DV2, &DBIParser::ParseLoad2DV2Record},
+        {RecordType::LOAD_2DV2_DEC, &DBIParser::ParseLoad2DV2DecRecord},
+        {RecordType::LOAD_MX2DV2, &DBIParser::ParseLoadMX2DV2Record},
+        {RecordType::SET_2D, &DBIParser::ParseSet2DRecord},
+        {RecordType::ND_DMA_OUT_TO_UB, &DBIParser::ParseNdDMAOut2UbRecord},
+        {RecordType::SIMT_LOAD_STORE, &DBIParser::ParseLoadStoreRecord},
+        {RecordType::SIMT_ATOM_RED, &DBIParser::ParseAtomRedRecord},
+    };
     std::size_t index = sizeof(DBIDataHeader);
     std::vector<uint32_t> processed(static_cast<uint32_t>(Common::RecordType::END), 0);
     std::vector<uint32_t> failed(static_cast<uint32_t>(Common::RecordType::END), 0);
@@ -97,14 +132,14 @@ void DBIParser::ParseMemoryChart(std::size_t key, const std::string &msg, const 
             ++memoryChartMetrics_[key].memoryCorruption;
             break;
         }
-        auto funcIter = recordParserFunc_.find(rh.recordType);
-        if (funcIter == recordParserFunc_.end()) {
+        auto funcIter = RECORD_PARSERS.find(rh.recordType);
+        if (funcIter == RECORD_PARSERS.end()) {
             std::lock_guard<std::mutex> lock(parseMutex_);
             ++memoryChartMetrics_[key].invalidRecordType;
             break;
         }
         ++processed[static_cast<uint32_t>(rh.recordType)];
-        if (!funcIter->second(msg, index, key, dbiDataHeader.blockId)) {
+        if (!(this->*funcIter->second)(msg, index, key, dbiDataHeader.blockId)) {
             ++failed[static_cast<uint32_t>(rh.recordType)];
         }
     }
@@ -224,13 +259,9 @@ bool DBIParser::ParseLoad2dRecord(const std::string &buffer, std::size_t &index,
         ++memoryChartMetrics_[key].memoryCopyFailed;
         return false;
     }
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
+    auto memRec = MakeMemRecord(record, blockId);
     memRec.srcMemSize = LOAD_2D_MOV_SIZE;
     memRec.dstMemSize = LOAD_2D_MOV_SIZE;
-    memRec.blockId = blockId;
 
     for (uint64_t repeatIdx = 0; repeatIdx < record.repeat; ++repeatIdx) {
         uint64_t srcRepeatAddr {0U};
@@ -282,11 +313,7 @@ bool DBIParser::ParseDmaMovRecord(const std::string &buffer, std::size_t &index,
         return false;
     }
 
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
 
     if (record.byteMode == ByteMode::BM_ENABLE) {
         ParseDmaMovWithByteMode(key, record, memRec);
@@ -322,11 +349,7 @@ bool DBIParser::ParseMovAlignRecord(const std::string &buffer, std::size_t &inde
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
 
     for (uint64_t idx = 0; idx < record.nBurst; ++idx) {
         uint64_t srcLen = record.srcMemType == MemType::GM ?
@@ -388,11 +411,7 @@ bool DBIParser::ParseMovAlignV2Record(const std::string &buffer, std::size_t &in
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
 
     bool isLoopMode = (record.loop1Size >= 1) && (record.loop2Size >= 1);
     // 不支持同时开启loop模式和LP/RP模式
@@ -438,11 +457,7 @@ bool DBIParser::ParseDmaMovNd2nzRecord(const std::string &buffer, std::size_t &i
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
     constexpr uint64_t c0Size = 32U;
     uint64_t dTypeBitSize = GetDataTypeSizeInBits(record.dataType);
     // D维度长度
@@ -462,82 +477,63 @@ bool DBIParser::ParseDmaMovNd2nzRecord(const std::string &buffer, std::size_t &i
 }
 
 template <bool isSrcNd>
-void DBIParser::ParseDmaMovNdOrDn2nzDavRecordSmallC0Mode(const DmaMovNd2nzDavRecord &record, std::size_t key,
-                                                         uint16_t blockId)
+bool DBIParser::ParseDmaMovNdOrDn2nzDavRecord(const std::string &buffer, std::size_t &index,
+                                             std::size_t key, uint16_t blockId)
 {
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
-    const uint64_t c0Size = 32;
+    DmaMovNd2nzDavRecord record{};
+    if (!CheckRecord(record, buffer, index, key)) {
+        return false;
+    }
+    if (record.dataType != DataType::DATA_B8 && record.dataType != DataType::DATA_B16 &&
+        record.dataType != DataType::DATA_B32) {
+        std::lock_guard<std::mutex> lock(parseMutex_);
+        ++memoryChartMetrics_[key].invalidParam;
+        return false;
+    }
+    if (record.ndNum == 0 || record.nValue == 0 || record.dValue == 0) {
+        return true;
+    }
+    auto memRec = MakeMemRecord(record, blockId);
+    constexpr uint64_t c0Size = 32;
     const uint64_t sizeOfDataType = GetDataTypeSizeInBytes(record.dataType);
+    const uint64_t rowNum = isSrcNd ? record.nValue : record.dValue;
+    const uint64_t colNum = isSrcNd ? record.dValue : record.nValue;
     const uint64_t smallC0Size = 4 * sizeOfDataType;
-    const uint64_t rowNum = isSrcNd ? record.nValue : record.dValue;
-    const uint64_t colNum = isSrcNd ? record.dValue : record.nValue;
-    memRec.dstMemSize = smallC0Size;
+    const bool smallC0 = record.smallC0 != 0;
+    if (!smallC0) {
+        const uint64_t zBlocks = GetBurstLenAligned<c0Size>(record.dValue * sizeOfDataType) / c0Size;
+        const uint64_t dstRows = zBlocks * record.nValue;
+        const uint64_t dstNStride = record.loop2DstStride * c0Size;
+        const uint64_t dstZStride = record.loop3DstStride * c0Size;
+        const uint64_t rows = std::max(rowNum, dstRows);
+        for (uint64_t matrix = 0; matrix < record.ndNum; ++matrix) {
+            const uint64_t srcBase = record.src + matrix * record.loop4SrcStride;
+            const uint64_t dstBase = record.dst + matrix * record.loop4DstStride * c0Size;
+            for (uint64_t row = 0; row < rows; ++row) {
+                // The two layouts have independent ranges. A zero size marks an absent side.
+                memRec.srcAddr = row < rowNum ? srcBase + row * record.loop1SrcStride : 0;
+                memRec.srcMemSize = row < rowNum ? colNum * sizeOfDataType : 0;
+                memRec.dstAddr = row < dstRows ? dstBase + (row / record.nValue) * dstZStride +
+                    (row % record.nValue) * dstNStride : 0;
+                memRec.dstMemSize = row < dstRows ? c0Size : 0;
+                Emplace(key, memRec);
+            }
+        }
+        return true;
+    }
+    const bool smallDn = !isSrcNd;
+    const uint64_t dstBytes = smallDn ? GetBurstLenAligned<c0Size>(record.nValue * smallC0Size) : smallC0Size;
+    memRec.srcMemSize = colNum * sizeOfDataType;
     for (uint64_t h = 0; h < record.ndNum; h++) {
         const uint64_t srcNdAddr = record.src + h * record.loop4SrcStride;
         const uint64_t dstNdAddr = record.dst + h * record.loop4DstStride * c0Size;
         for (uint64_t j = 0; j < rowNum; j++) {
             memRec.srcAddr = srcNdAddr + j * record.loop1SrcStride;
-            memRec.srcMemSize = colNum * sizeOfDataType;
-            memRec.dstAddr = dstNdAddr + j * smallC0Size;
+            // SmallC0 DN has one contiguous destination per matrix and multiple source reads.
+            memRec.dstAddr = smallDn ? dstNdAddr : dstNdAddr + j * smallC0Size;
+            memRec.dstMemSize = smallDn && j != 0 ? 0 : dstBytes;
             Emplace(key, memRec);
         }
-    }
-}
-
-template <bool isSrcNd>
-void DBIParser::ParseDmaMovNdOrDn2nzDavRecordNormalMode(const DmaMovNd2nzDavRecord &record, std::size_t key,
-                                                        uint16_t blockId)
-{
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
-    const uint64_t c0Size = 32;
-    const uint64_t sizeOfDataType = GetDataTypeSizeInBytes(record.dataType);
-    const uint64_t rowNum = isSrcNd ? record.nValue : record.dValue;
-    const uint64_t colNum = isSrcNd ? record.dValue : record.nValue;
-    memRec.dstMemSize = GetBurstLenAligned<c0Size>(rowNum * sizeOfDataType);
-    for (uint64_t h = 0; h < record.ndNum; h++) {
-        const uint64_t srcNdAddr = record.src + h * record.loop4SrcStride;
-        const uint64_t dstNdAddr = record.dst + h * record.loop4DstStride * c0Size;
-        for (uint64_t j = 0; j < rowNum; j++) {
-            memRec.srcAddr = srcNdAddr + j * record.loop1SrcStride;
-            memRec.srcMemSize = colNum * sizeOfDataType;
-            memRec.dstAddr = dstNdAddr + j * record.loop2DstStride * c0Size;
-            Emplace(key, memRec);
-        }
-    }
-}
-
-bool DBIParser::ParseDmaMovNd2nzDavRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId)
-{
-    DmaMovNd2nzDavRecord record{};
-    if (!CheckRecord(record, buffer, index, key)) {
-        return false;
-    }
-    if (record.smallC0 != 0) {
-        ParseDmaMovNdOrDn2nzDavRecordSmallC0Mode<true>(record, key, blockId);
-    } else {
-        ParseDmaMovNdOrDn2nzDavRecordNormalMode<true>(record, key, blockId);
-    }
-    return true;
-}
-
-bool DBIParser::ParseDmaMovDn2nzDavRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId)
-{
-    DmaMovNd2nzDavRecord record{};
-    if (!CheckRecord(record, buffer, index, key)) {
-        return false;
-    }
-    if (record.smallC0 != 0) {
-        ParseDmaMovNdOrDn2nzDavRecordSmallC0Mode<false>(record, key, blockId);
-    } else {
-        ParseDmaMovNdOrDn2nzDavRecordNormalMode<false>(record, key, blockId);
     }
     return true;
 }
@@ -628,11 +624,7 @@ bool DBIParser::ParseLoad2DTransposeRecord(const std::string &buffer, std::size_
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec;
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
     memRec.srcMemSize = LOAD_2D_MOV_SIZE * record.srcStride;
     memRec.dstMemSize =  LOAD_2D_MOV_SIZE * record.dstStride;
     for (uint8_t repeatId = 0; repeatId < record.repeat; ++repeatId) {
@@ -651,11 +643,7 @@ bool DBIParser::ParseLoad2DV2Record(const std::string &buffer, std::size_t &inde
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec;
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
     memRec.srcMemSize = static_cast<uint64_t>(record.mStep) * record.kStep * LOAD_2D_MOV_SIZE;
     memRec.dstMemSize = memRec.srcMemSize;
     // srcStride 是有符号型，需要取绝对值
@@ -673,11 +661,7 @@ bool DBIParser::ParseLoadMX2DV2Record(const std::string &buffer, std::size_t &in
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec;
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
     memRec.srcMemSize = static_cast<uint64_t>(record.xStep) * record.yStep * MOV_32_BYTE;
     memRec.dstMemSize = memRec.srcMemSize;
     uint64_t step = static_cast<uint64_t>(record.srcStride) * record.xStartPos + record.yStartPos;
@@ -703,11 +687,7 @@ bool DBIParser::ParseLoad2DV2DecRecord(const std::string &buffer, std::size_t &i
     } else if (record.decompMode == 3) {
         srcFracSize = 256;
     }
-    MemRecord memRec;
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
     memRec.srcMemSize = srcFracSize;
     memRec.dstMemSize = dstFracSize;
     const uint64_t absSrcStride = static_cast<uint64_t>(abs(static_cast<int16_t>(record.srcStride)));
@@ -737,11 +717,7 @@ bool DBIParser::ParseSet2DRecord(const std::string &buffer, std::size_t &index, 
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec;
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
     memRec.srcMemSize = 0;
     memRec.dstMemSize = (static_cast<uint64_t>(record.blockNum) + record.repeatGap) * MOV_32_BYTE;
     for (uint16_t repeatId = 0; repeatId < record.repeat; ++repeatId) {
@@ -758,11 +734,7 @@ bool DBIParser::ParseMovA5Record(const std::string &buffer, std::size_t &index, 
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
     memRec.subBlockID = record.subBlockID;
 
     for (uint64_t idx = 0; idx < record.nBurst; ++idx) {
@@ -787,11 +759,7 @@ bool DBIParser::ParseMovV2Record(const std::string &buffer, std::size_t &index, 
     if (!CheckRecord(record, buffer, index, key)) {
         return false;
     }
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
 
     if (record.padMode != PadMode::PAD_NONE) {
         return ParseDmaMovWithPadMode<MovV2Record>(key, record, memRec);
@@ -938,76 +906,9 @@ uint16_t DBIParser::GetSplitColumn(const T &record, uint16_t nColumn) const
     return splitColumn;
 }
 
-void DBIParser::InitializeMovRecordParserFunctions()
-{
-    recordParserFunc_[RecordType::MOV_A5] =
-        std::bind(&DBIParser::ParseMovA5Record, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::MOV_V2_A5] =
-        std::bind(&DBIParser::ParseMovV2Record, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::DMA_MOV] =
-        std::bind(&DBIParser::ParseDmaMovRecord, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::MOV_ALIGN] =
-        std::bind(&DBIParser::ParseMovAlignRecord, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::MOV_ALIGN_V2] =
-        std::bind(&DBIParser::ParseMovAlignV2Record, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::DMA_MOV_ND2NZ] =
-        std::bind(&DBIParser::ParseDmaMovNd2nzRecord, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::MOV_FP] =
-        std::bind(&DBIParser::ParseMovFpRecord, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::FIX_L0C_TO_OUT] =
-        std::bind(&DBIParser::ParseFixL0CGMRecord, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::DMA_MOV_ND2NZ_DAV] =
-        std::bind(&DBIParser::ParseDmaMovNd2nzDavRecord, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::DMA_MOV_DN2NZ_D] =
-        std::bind(&DBIParser::ParseDmaMovDn2nzDavRecord, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-}
-
-void DBIParser::InitializeRecordParserFunctions()
-{
-    recordParserFunc_[RecordType::LOAD_L1_TO_L0B_2D_TRANSPOSE] =
-        std::bind(&DBIParser::ParseLoad2DTransposeRecord, this, std::placeholders::_1, std::placeholders::_2,
-        std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::LOAD_2D] =
-        std::bind(&DBIParser::ParseLoad2dRecord, this, std::placeholders::_1,
-        std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::LOAD_2DV2] =
-        std::bind(&DBIParser::ParseLoad2DV2Record, this, std::placeholders::_1, std::placeholders::_2,
-        std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::LOAD_2DV2_DEC] =
-        std::bind(&DBIParser::ParseLoad2DV2DecRecord, this, std::placeholders::_1, std::placeholders::_2,
-        std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::LOAD_MX2DV2] =
-        std::bind(&DBIParser::ParseLoadMX2DV2Record, this, std::placeholders::_1, std::placeholders::_2,
-        std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::SET_2D] =
-        std::bind(&DBIParser::ParseSet2DRecord, this, std::placeholders::_1, std::placeholders::_2,
-        std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::ND_DMA_OUT_TO_UB] =
-        std::bind(&DBIParser::ParseNdDMAOut2UbRecord, this, std::placeholders::_1, std::placeholders::_2,
-        std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::SIMT_LOAD_STORE] =
-        std::bind(&DBIParser::ParseLoadStoreRecord, this, std::placeholders::_1, std::placeholders::_2,
-        std::placeholders::_3, std::placeholders::_4);
-    recordParserFunc_[RecordType::SIMT_ATOM_RED] =
-        std::bind(&DBIParser::ParseAtomRedRecord, this, std::placeholders::_1, std::placeholders::_2,
-        std::placeholders::_3, std::placeholders::_4);
-}
-
 DBIParser::DBIParser(std::string outputPath) : outputPath_(std::move(outputPath)),
     pool_(std::max(1u, std::min(DEFAULT_THREAD_NUM, std::thread::hardware_concurrency() / MAX_THREAD_USAGE_RATIO)))
 {
-    InitializeMovRecordParserFunctions();
-    InitializeRecordParserFunctions();
 }
 
 bool DBIParser::ValidateFixL0CGMRecord(const FixL0CGMRecord &record, std::size_t key)
@@ -1062,11 +963,7 @@ bool DBIParser::ParseFixL0CGMRecord(const std::string &buffer, std::size_t &inde
     if (!ValidateFixL0CGMRecord(record, key)) {
         return false;
     }
-    MemRecord memRec{};
-    memRec.pc = record.pc;
-    memRec.src = record.srcMemType;
-    memRec.dst = record.dstMemType;
-    memRec.blockId = blockId;
+    auto memRec = MakeMemRecord(record, blockId);
     // 向上取整, 16 is c0 base num
     uint16_t nColumn = AlignUp<16>(record.nSize);
     uint16_t splitColumn = GetSplitColumn(record, nColumn);

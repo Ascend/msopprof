@@ -153,10 +153,13 @@ void L2Cache::Modeling(const std::vector<Common::MemRecord> &memoryRecords)
     uint32_t count = 0;
     for (auto &record : memoryRecords) {
         CacheOpStat opStat{false};
-        if (record.src == Common::MemType::GM) {
+        if (record.src == Common::MemType::GM && record.srcMemSize != 0) {
             opStat = Load({record.srcAddr, record.srcMemSize, record.pc});
-        } else if (record.dst == Common::MemType::GM) {
+        } else if (record.dst == Common::MemType::GM && record.dstMemSize != 0) {
             opStat = Store({record.dstAddr, record.dstMemSize, record.pc});
+        } else if (record.src == Common::MemType::GM || record.dst == Common::MemType::GM) {
+            // Split transfers may have a local range without a corresponding GM access.
+            continue;
         }
         if (!opStat.isValid) {
             ++count;
