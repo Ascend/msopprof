@@ -643,8 +643,11 @@ void RoofLineOfA5::InsertMaxBw()
 
 void RoofLineOfA5::CubeMemoryUnit()
 {
-    uint64_t mteToL1Data = GetDataNumber(pmuValues_[Event::WR_L1_INSTR], REQ_DATA_OF_A5.at(TransportType::MTE_TO_L1));
-    uint64_t l0cToL1Data = GetDataNumber(pmuValues_[Event::FIXP_WR_L1_INSTR], REQ_DATA_OF_A5.at(TransportType::L0C_TO_L1));
+    const std::string location = "L1 write";
+    const uint64_t mteL1WriteCount = SafeSub(pmuValues_[Event::WR_L1_INSTR], pmuValues_[Event::FIXP_WR_L1_INSTR], location, false);
+    const uint64_t mteToL1Data = GetDataNumber(mteL1WriteCount, REQ_DATA_OF_A5.at(TransportType::MTE_TO_L1));
+    const uint64_t l0cToL1Data = GetDataNumber(pmuValues_[Event::FIXP_WR_L1_INSTR], REQ_DATA_OF_A5.at(TransportType::L0C_TO_L1));
+    const uint64_t l1WriteBytes = SafeAdd(mteToL1Data, l0cToL1Data, location, false);
     uint64_t l1ToMteData = GetDataNumber(pmuValues_[Event::RD_L1_INSTR], REQ_DATA_OF_A5.at(TransportType::L1_TO_MTE));
     uint64_t l1ToL0aData = GetDataNumber(pmuValues_[Event::WR_L0A_INSTR], REQ_DATA_OF_A5.at(TransportType::L1_TO_L0A));
     uint64_t l1ToL0bData = GetDataNumber(pmuValues_[Event::WR_L0B_INSTR], REQ_DATA_OF_A5.at(TransportType::L1_TO_L0B));
@@ -660,8 +663,8 @@ void RoofLineOfA5::CubeMemoryUnit()
     };
     basicPmu_.insert(cubeMemoryUnitPmu.begin(), cubeMemoryUnitPmu.end());
     map<string, uint64_t> computilityDataMap = {
-        {string(MemoryUnit::L1_TOTAL),      mteToL1Data + l0cToL1Data + l1ToMteData},
-        {string(MemoryUnit::WRITE_TO_L1),   mteToL1Data + l0cToL1Data},
+        {string(MemoryUnit::L1_TOTAL),      SafeAdd(l1WriteBytes, l1ToMteData, "L1 total", false)},
+        {string(MemoryUnit::WRITE_TO_L1),   l1WriteBytes},
         {string(MemoryUnit::READ_FROM_L1),  l1ToMteData},
         {string(MemoryUnit::WRITE_TO_L0A),  l1ToL0aData},
         {string(MemoryUnit::WRITE_TO_L0B),  l1ToL0bData},
@@ -731,8 +734,8 @@ void RoofLineOfA5::GmAndL2cache()
     uint64_t gmReadAndWriteData = SafeMulAddAll(gmReq, reqByte, location);
     uint64_t l2ReadAndWriteData = SafeMulAddAll(l2Req, reqByte, location);
     l2ReadAndWriteData = SafeAdd(l2ReadAndWriteData, gmReadAndWriteData, location);
-    // TB/s, for all socVersion
-    const float gmBw = 1.6;
+    // GM bandwidth in TB/s: Ascend950DT uses 4.0, Ascend950PR uses 1.6
+    const float gmBw = opBasicInfoObj_->GetSoc().find("Ascend950DT") == 0 ? 4.0f : 1.6f;
     const float l2Bw = 8.8;
     vector<RoofLineData> roofLineDatas {
         {string(GmAndL2cacheUnit::GM), gmReadAndWriteData, gmBw},

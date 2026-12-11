@@ -367,7 +367,11 @@ const FormulaMap FormulaForA5 {
     {"aic_l1_read_bw(GB/s)", [](const CalculateParams &params) {
         return BandWidth(GetDataNumberFp(params.pmuMap.At(1799), REQ_DATA_OF_A5.at(TransportType::L1_TO_MTE)), params.duration);}},
     {"aic_l1_write_bw(GB/s)", [](const CalculateParams &params) {
-        return BandWidth(GetDataNumberFp(params.pmuMap.At(1801), REQ_DATA_OF_A5.at(TransportType::GM_TO_L1)), params.duration);}},
+        const std::string location = "L1 write";
+        const uint64_t mteL1WriteCount = Utility::SafeSub(params.pmuMap.At(1801), params.pmuMap.At(1806), location, false);
+        const float mteGiB = GetDataNumberFp(mteL1WriteCount, REQ_DATA_OF_A5.at(TransportType::MTE_TO_L1));
+        const float fixpGiB = GetDataNumberFp(params.pmuMap.At(1806), REQ_DATA_OF_A5.at(TransportType::L0C_TO_L1));
+        return BandWidth(Utility::SafeAdd(mteGiB, fixpGiB, location, false), params.duration);}},
     {"aic_main_mem_read_bw(GB/s)", [](const CalculateParams &params) {
         return BandWidth(GetDataNumberFp(params.pmuMap.At(1058), REQ_DATA_OF_A5.at(TransportType::READ_MAIN_MEMORY)), params.duration);}},
     {"aic_main_mem_write_bw(GB/s)", [](const CalculateParams &params) {

@@ -622,4 +622,28 @@ TEST(RoofLine, generate_rooflines_a5_mix_operator_success)
     // GM/L2首行对应cube Half Precision属性
     string gmName = jsonData[4].at("rooflines")[0].at("computility_name");
     EXPECT_EQ(gmName, "Cube Half Precision");
+
+    auto checkGmAndL2Bandwidth = [](const nlohmann::json &data, float gmBw) {
+        size_t gmCount = 0;
+        size_t l2Count = 0;
+        for (const auto &line : data.at("rooflines")) {
+            if (line.at("bw_name") == GmAndL2cacheUnit::GM) {
+                EXPECT_FLOAT_EQ(line.at("bw").get<float>(), gmBw);
+                ++gmCount;
+            } else if (line.at("bw_name") == GmAndL2cacheUnit::L2_CACHE) {
+                EXPECT_FLOAT_EQ(line.at("bw").get<float>(), 8.8f);
+                ++l2Count;
+            }
+        }
+        EXPECT_EQ(gmCount, 3U);
+        EXPECT_EQ(l2Count, 3U);
+    };
+    checkGmAndL2Bandwidth(jsonData[4], 1.6f);
+
+    opBasicInfo->soc_ = "Ascend950DT_9582";
+    RoofLineOfA5 dtRoofLine(freqRoofline, aiCoreNumRoofline, opBasicInfo, basicPmu, pmuCalculator);
+    const auto dtJsonData = dtRoofLine.GenerateRoofLines();
+    ASSERT_EQ(dtJsonData.size(), 5);
+    EXPECT_EQ(dtJsonData[4].at("title"), "GM/L2");
+    checkGmAndL2Bandwidth(dtJsonData[4], 4.0f);
 }
