@@ -81,7 +81,8 @@ void CodeLine::ToJson(const std::string &socVersion, nlohmann::json &lineDetails
     lineDetails["Instructions Executed"] = this->callCount;
     AddCommonFieldsToJson(lineDetails);
 
-    if (IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES)) {
+    if (IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES) ||
+        IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND960_SERIES)) {
         lineDetails["Stall Sampling(Not Issue)"] = GenStallSampling(false);
         lineDetails["Stall Sampling(All Samples)"] = GenStallSampling(true);
         return;
@@ -109,7 +110,8 @@ void InstrInfo::ToJson(const std::string &socVersion, nlohmann::json &instrDetai
     instrDetails["Instructions Executed"] = this->callCount;
     AddCommonFieldsToJson(instrDetails);
 
-    if (IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES)) {
+    if (IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES) ||
+        IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND960_SERIES)) {
         instrDetails["Stall Sampling(Not Issue)"] = GenStallSampling(false);
         instrDetails["Stall Sampling(All Samples)"] = GenStallSampling(true);
         return;
@@ -157,7 +159,9 @@ bool HotSpotFunctionGenerator::CalculateData(const std::string &outputPath,
     if (pcSamplingEnable_) {
         UpdatePcSampling(dumpPath);
     }
-    if (IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES) && !GenTlvdata(kernelPath, dumpPath)) {
+    if ((IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES) ||
+         IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND960_SERIES)) &&
+        !GenTlvdata(kernelPath, dumpPath)) {
         Utility::LogWarn("Failed to gen register data");
     }
     if (memdetailEnable_) {
@@ -249,7 +253,8 @@ bool HotSpotFunctionGenerator::ProcessBBCount(const std::string &dumpPath)
     ChipProductType chipType = GetProductTypeBySocVersion(socVersion_);
     if (!IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND910B_SERIES) &&
         !IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND910_93_SERIES) &&
-        !IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES)) {
+        !IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES) &&
+        !IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND960_SERIES)) {
         return true;
     }
     if (!sourceEnable_) {
@@ -730,7 +735,8 @@ bool HotSpotFunctionGenerator::GenLine2Encodings(const std::string &kernelPath,
                 addr += INSTR_SIZE;
             }
         }
-    } else if (IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES)) {
+    } else if (IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND950_SERIES) ||
+               IsChipSeriesTypeValid(chipType, ChipProductType::ASCEND960_SERIES)) {
         for (const auto &item : encodings_) {
             addrVec.emplace_back(std::to_string(item.second.addr));
         }

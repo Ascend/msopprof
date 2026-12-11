@@ -1031,6 +1031,7 @@ TEST(ArgChecker, test_CheckAicMetrics_device_a6_supports_core_metrics) {
 
     const std::vector<std::string> supportedMetrics = {
         Common::MsprofMetrics::BASIC_INFO,
+        Common::MsprofMetrics::PCSAMPLING,
     };
     for (const std::string &metric : supportedMetrics) {
         SCOPED_TRACE(metric);

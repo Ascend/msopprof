@@ -12,7 +12,10 @@ set(CMAKE_CXX_FLAGS "")
 # set aicore arch list for msopprof dynamic stub
 set(CCE_AICORE_ARCH_LIST
     "dav-c310-vec"
+    "dav-920r1-vec"
 )
+set(MIX_AICORE_ARCH "dav-920r1")
+set(MIX_PROBE_ARCH "dav-920r1-vec")
 
 message(STATUS "msopprof dynamic binary instrprof start probes built for: ${CCE_AICORE_ARCH_LIST}")
 
@@ -94,6 +97,15 @@ foreach(CCE_AICORE_ARCH ${CCE_AICORE_ARCH_LIST})
     # update last cce aicore arch
     set(LAST_AICORE_ARCH ${CCE_AICORE_ARCH})
 endforeach()
+
+set(MIX_PROBE_OBJECT msopprof_instrprofstart_object_${MIX_PROBE_ARCH}_merged.o)
+set(LAST_OBJECT instrprofstart_dynamic_bind_${MIX_PROBE_ARCH}.o)
+set(NEXT_OBJECT instrprofstart_dynamic_bind_${MIX_AICORE_ARCH}.o)
+insert_section_to_object(
+    ${LAST_OBJECT} ${NEXT_OBJECT}
+    .${MIX_AICORE_ARCH} ${MIX_PROBE_OBJECT}
+)
+set(LAST_AICORE_ARCH ${MIX_AICORE_ARCH})
 
 add_custom_command(
     OUTPUT libprofplugin_instrprofstart.so

@@ -80,6 +80,14 @@ void AicoreTimelineParser::GetTimeStampType(std::vector<MsprofAicTimeStampInfo> 
             aicoreTimeStamps.emplace_back(MsprofAicTimeStampInfoUpdate(item, type));
             continue;
         }
+        if (chipSeries_ == ChipProductType::ASCEND960_SERIES) {
+            const bool isVectorCore =
+                (physicalId >= A6_VEC_START_RANGE_ONE && physicalId <= A6_VEC_END_RANGE_ONE) ||
+                (physicalId >= A6_VEC_START_RANGE_TWO && physicalId <= A6_VEC_END_RANGE_TWO);
+            std::string type = isVectorCore ? AIV_BLOCK : AIC_BLOCK;
+            aicoreTimeStamps.emplace_back(MsprofAicTimeStampInfoUpdate(item, type));
+            continue;
+        }
         std::string type = physicalId < A2_VEC_START ? AIC_BLOCK : AIV_BLOCK;
         aicoreTimeStamps.emplace_back(MsprofAicTimeStampInfoUpdate(item, type));
     }
@@ -89,7 +97,7 @@ bool AicoreTimelineParser::TimelineToJson(const std::string &outputPath)
 {
     ChipProductType chipType = GetChipTypeSeries();
     if (chipType != ChipProductType::ASCEND910B_SERIES && chipType != ChipProductType::ASCEND910_93_SERIES
-        && chipType != ChipProductType::ASCEND950_SERIES) {
+        && chipType != ChipProductType::ASCEND950_SERIES && chipType != ChipProductType::ASCEND960_SERIES) {
         return false;
     }
     outputPath_ = outputPath;

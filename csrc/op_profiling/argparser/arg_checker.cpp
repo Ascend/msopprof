@@ -74,7 +74,8 @@ const AicMetricsSupportMap DEVICE_AIC_METRICS_SUPPORT_MAP{
                                                                    ChipProductType::ASCEND950_SERIES}},
     {std::string(Common::MsprofMetrics::PIPE_TIMELINE),           {ChipProductType::ASCEND950_SERIES}},
     {std::string(Common::MsprofMetrics::INSTR_TIMELINE),          {ChipProductType::ASCEND950_SERIES}},
-    {std::string(Common::MsprofMetrics::PCSAMPLING),              {ChipProductType::ASCEND950_SERIES}},
+    {std::string(Common::MsprofMetrics::PCSAMPLING),              {ChipProductType::ASCEND950_SERIES,
+                                                                   ChipProductType::ASCEND960_SERIES}},
 };
 // 仿真模式下支持的AIC指标，key是指标名称，value是支持的产品类型列表
 const AicMetricsSupportMap SIMULATOR_AIC_METRICS_SUPPORT_MAP{
@@ -407,11 +408,12 @@ bool ArgChecker::CheckReplayMode(const Common::ProfArgs &config, std::string &ms
             msg = "--replay-mode=range only support when --mstx=true";
             return false;
         }
-        if (chipType == ChipType::ASCEND950 &&
+        if ((chipType == ChipType::ASCEND950 || chipType == ChipType::ASCEND960) &&
             (config.argAicMetrics.pcSamplingEnable || config.argAicMetrics.roofline || config.argAicMetrics.isSource ||
                 config.argAicMetrics.pipeTimelineEnable || config.argAicMetrics.instrTimelineEnable)) {
-            msg = "--aic-metrics=Source/PcSampling/Roofline/PipeTimeline/InstrTimeline is invalid when "
-                  "--replay-mode=range on Ascend 950";
+            msg = std::string("--aic-metrics=Source/PcSampling/Roofline/PipeTimeline/InstrTimeline is invalid when ")
+                  + "--replay-mode=range on Ascend "
+                  + (chipType == ChipType::ASCEND950 ? "950" : "960");
             return false;
         }
         if (config.argAicMetrics.isDeviceToSimulator || config.argAicMetrics.isSource ||

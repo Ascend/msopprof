@@ -58,7 +58,7 @@ AICORE_FUNC_HEAD uint64_t GetSysVaBase()
 #if defined(__CCE_IS_AICORE__) && __CCE_IS_AICORE__ == 1 // AICORE
 
 #if defined(__DAV_C220__) || defined(__DAV_C220_VEC__) || defined(__DAV_C220_CUBE__) || \
-    (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510))
+    (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510 || __NPU_ARCH__ == 9201))
     using namespace __cce_scalar;
     return get_sys_va_base();
 #else
@@ -70,20 +70,32 @@ AICORE_FUNC_HEAD uint64_t GetSysVaBase()
 #endif
 }
 
+AICORE_FUNC_HEAD bool IsVectorCore(int64_t coreId)
+{
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 9201
+    return (coreId >= A6_DEVICE_VEC_PHYS_CORE_START_IDS && coreId <= A6_DEVICE_VEC_PHYS_CORE_END_IDS) ||
+        (coreId >= A6_DEVICE_VEC_PHYS_GREAT_BOUND_START_IDS && coreId <= A6_DEVICE_VEC_PHYS_GREAT_BOUND_END_IDS);
+#elif defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510)
+    return (coreId >= C310_A5_DEVICE_VEC_PHYS_SMALL_BOUND_CORE_START_IDS &&
+               coreId <= C310_A5_DEVICE_VEC_PHYS_SMALL_BOUND_CORE_END_IDS) ||
+        coreId >= C310_A5_DEVICE_VEC_PHYS_GREAT_BOUND_CORE_START_IDS;
+#else
+    return false;
+#endif
+}
+
 AICORE_FUNC_HEAD uint64_t GetBlockIdx()
 {
 #if defined(__CCE_IS_AICORE__) && __CCE_IS_AICORE__ == 1 // AICORE
 #if defined(__DAV_C220__) || defined(__DAV_C220_VEC__) || defined(__DAV_C220_CUBE__)
     return get_block_idx() * get_subblockdim() + get_subblockid();
-#elif defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510)
+#elif defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510 || __NPU_ARCH__ == 9201)
 #if defined(__DAV_VEC__) && defined(SIMT_MODE) // c310-simt
     using namespace __cce_simt;
     return get_block_idx();
 #else
     int64_t coreId = get_coreid();
-    if ((coreId >= C310_A5_DEVICE_VEC_PHYS_SMALL_BOUND_CORE_START_IDS &&
-            coreId <= C310_A5_DEVICE_VEC_PHYS_SMALL_BOUND_CORE_END_IDS) ||
-        coreId >= C310_A5_DEVICE_VEC_PHYS_GREAT_BOUND_CORE_START_IDS) { // c310-vec
+    if (IsVectorCore(coreId)) { // c310-vec
         return get_block_idx() * get_subblockdim() + get_subblockid();
     } else { // c310-cube
         return get_block_idx();
@@ -130,7 +142,9 @@ AICORE_FUNC_HEAD __attribute__((always_inline)) uint16_t GetThreadIdZ()
 AICORE_FUNC_HEAD __attribute__((always_inline)) uint16_t GetThreadId()
 {
 #if defined(__CCE_IS_AICORE__) && __CCE_IS_AICORE__ == 1
-    #if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510) && defined(__DAV_VEC__)
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 9201 && defined(__DAV_VEC__)
+    return static_cast<uint16_t>(__cce_simt_get_TID());
+#elif defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510) && defined(__DAV_VEC__)
     int32_t blockDimX = __cce_simt_get_BLOCK_DIM_X();
     int32_t blockDimY = __cce_simt_get_BLOCK_DIM_Y();
     int32_t threadIdX = GetThreadIdX();
@@ -225,12 +239,21 @@ AICORE_FUNC_HEAD bool CheckMemInfo(__gm__ uint8_t *memInfo)
     return (memInfo != nullptr);
 }
 
+AICORE_FUNC_HEAD uint64_t GetPluginMaxBlockCount()
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    return MAX_BLOCK_A6;
+#else
+    return MAX_BLOCK;
+#endif
+}
+
 AICORE_FUNC_HEAD bool TryGetBlockIdx(uint64_t &blockIdx)
 {
     uint64_t block = GetBlockIdx();
     int64_t coreId{};
 #if defined(__DAV_C220__) || defined(__DAV_C220_VEC__) || defined(__DAV_C220_CUBE__) || \
-    (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510))
+    (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510 || __NPU_ARCH__ == 9201))
 #ifdef SIMT_MODE
     coreId = __cce_simt_get_COREID();
 #else
@@ -245,16 +268,14 @@ AICORE_FUNC_HEAD bool TryGetBlockIdx(uint64_t &blockIdx)
     } else {
         blockIdx = block + (block + 1) * (MIX_SUB_BLOCKDIM - 1);
     }
-#elif defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510)
-    if ((coreId >= C310_A5_DEVICE_VEC_PHYS_SMALL_BOUND_CORE_START_IDS &&
-        coreId <= C310_A5_DEVICE_VEC_PHYS_SMALL_BOUND_CORE_END_IDS) ||
-        coreId >= C310_A5_DEVICE_VEC_PHYS_GREAT_BOUND_CORE_START_IDS) {
+#elif defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510 || __NPU_ARCH__ == 9201)
+    if (IsVectorCore(coreId)) {
         blockIdx = block + block / (MIX_SUB_BLOCKDIM - 1);
     } else {
         blockIdx = block + (block + 1) * (MIX_SUB_BLOCKDIM - 1);
     }
 #endif
-    if (blockIdx >= MAX_BLOCK) {
+    if (blockIdx >= GetPluginMaxBlockCount()) {
         return false;
     }
     return true;
@@ -317,7 +338,7 @@ AICORE_FUNC_HEAD void Flush(__gm__ uint8_t *gm)
 {
 #if defined(__CCE_IS_AICORE__) && __CCE_IS_AICORE__ == 1
     using namespace __cce_scalar;
-#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510)
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510 || __NPU_ARCH__ == 9201)
     dcci((__gm__ uint64_t*)gm, ENTIRE_DATA_CACHE, CACHELINE_ALL);
 #else
     dcci(gm, ENTIRE_DATA_CACHE);
