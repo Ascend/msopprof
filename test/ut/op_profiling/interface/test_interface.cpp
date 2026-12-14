@@ -45,6 +45,24 @@ TEST(Interface, print_device_help_called_expect_return_true)
     ASSERT_EQ(ret, true);
 }
 
+TEST(Interface, device_help_set_descriptions_match_platform)
+{
+    testing::internal::CaptureStdout();
+    PrintDeviceHelp(Common::ChipType::ASCEND910B);
+    std::string a2a3 = testing::internal::GetCapturedStdout();
+    EXPECT_NE(a2a3.find("detailed: Default, Occupancy, Roofline."), std::string::npos);
+    EXPECT_NE(a2a3.find("full: Default, Occupancy, Roofline, MemoryDetail, Source."), std::string::npos);
+    EXPECT_EQ(a2a3.find("PCSampling"), std::string::npos);
+    EXPECT_EQ(a2a3.find("InstrTimeline"), std::string::npos);
+
+    testing::internal::CaptureStdout();
+    PrintDeviceHelp(Common::ChipType::ASCEND950);
+    std::string a5 = testing::internal::GetCapturedStdout();
+    EXPECT_NE(a5.find("detailed: Default, Occupancy, Roofline, PipeTimeline."), std::string::npos);
+    EXPECT_NE(a5.find("full: Default, Occupancy, Roofline, MemoryDetail, Source,"), std::string::npos);
+    EXPECT_NE(a5.find("PCSampling, InstrTimeline."), std::string::npos);
+}
+
 TEST(Interface, print_simulator_help_called_expect_return_true)
 {
     Common::ProfArgs args;

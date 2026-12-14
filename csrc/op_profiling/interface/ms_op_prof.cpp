@@ -206,10 +206,15 @@ void PrintDeviceHelp(ChipType chipType)
     if (chipType == Common::ChipType::ASCEND910B || chipType == Common::ChipType::ASCEND950) {
         std::cout << "      --set <LEVEL>                         Predefined collection level to control profiling depth." << std::endl
                   << "                                              LEVEL: default|detailed|full" << std::endl
-                  << "                                              default: collect 7 basic PMU metrics." << std::endl
-                  << "                                              detailed: add Occupancy and Roofline analysis." << std::endl
-                  << "                                              full: add MemoryDetail, Source, PCSampling, InstrTimeline." << std::endl
-                  << "      --list-sets                           List supported sets, expanded metrics and limitations." << std::endl;
+                  << "                                              default: collect 7 basic PMU metrics." << std::endl;
+        if (chipType == Common::ChipType::ASCEND910B) {
+            std::cout << "                                              detailed: Default, Occupancy, Roofline." << std::endl
+                      << "                                              full: Default, Occupancy, Roofline, MemoryDetail, Source." << std::endl;
+        } else {
+            std::cout << "                                              detailed: Default, Occupancy, Roofline, PipeTimeline." << std::endl
+                      << "                                              full: Default, Occupancy, Roofline, MemoryDetail, Source, PCSampling, InstrTimeline." << std::endl;
+        }
+        std::cout << "      --list-sets                           List supported sets, expanded metrics and limitations." << std::endl;
     }
     std::cout << "      --launch-count <N>                    Kernel launches to collect (1-5000) [default: 1]." << std::endl
               << "      --launch-skip-before-match <N>        Kernel launches to skip (0-1000) [default: 0]." << std::endl
@@ -219,12 +224,12 @@ void PrintDeviceHelp(ChipType chipType)
     }
     std::cout
         << "}              Data collection replay mode [default: kernel]." << std::endl
-        << "      --kill {true,false}                       Kill the process after launch-count [default: false]." << std::endl
-        << "      --mstx {true,false}                       Enable mstx API [default: false]." << std::endl
+        << "      --kill {true,false}                   Kill the process after launch-count [default: false]." << std::endl
+        << "      --mstx {true,false}                   Enable mstx API [default: false]." << std::endl
         << "      --mstx-include <RANGE>                Specify the mstx range to collect." << std::endl
         << "      --warm-up <N>                         Warm-up runs (0-500) [default: 5]." << std::endl;
     if (chipType == Common::ChipType::ASCEND910B) {
-        std::cout << "      --dump {true,false}                       Enable TimelineDetail dump [default: false]." << std::endl;
+        std::cout << "      --dump {true,false}                   Enable TimelineDetail dump [default: false]." << std::endl;
     }
     if (chipType == Common::ChipType::ASCEND910B || chipType == Common::ChipType::ASCEND950) {
         std::cout << "      --core-id <ID>                        Specify the id of cores to be parsed." << std::endl
@@ -272,12 +277,12 @@ void PrintSimulatorHelp(void)
         << "                                              PMSampling and Overhead are not supported on Ascend950/960."
         << std::endl
         << "                                              PipeUtilization is required." << std::endl
-        << "      --mstx {true,false}                       Enable mstx API [default: false]." << std::endl
+        << "      --mstx {true,false}                   Enable mstx API [default: false]." << std::endl
         << "      --mstx-include <RANGE>                Specify the mstx range to collect." << std::endl
         << "      --soc-version <VERSION>               Simulator version; required for Ascend950/960." << std::endl
         << "      --core-id <ID>                        Specify the id of cores to parse." << std::endl
         << "      --timeout <MINUTES>                   Application timeout (1-2880 minutes)." << std::endl
-        << "      --dump {true,false}                       Enable native dump for A2/A3, or instruction dump "
+        << "      --dump {true,false}                   Enable native dump for A2/A3, or instruction dump "
         << "from Ascend950/960 real-time callbacks [default: false]." << std::endl
         << std::endl
         << "Examples:" << std::endl
