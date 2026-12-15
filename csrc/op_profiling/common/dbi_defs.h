@@ -159,6 +159,7 @@ const std::map<OperandType, std::string> OperandTypeStrMap = {
     {OperandType::DATA_E5M2,         "E5M2"},
     {OperandType::DATA_E1M2,         "E1M2"},
     {OperandType::DATA_E2M1,         "E2M1"},
+    {OperandType::DATA_HIF4,         "HIF4"},
     {OperandType::DATA_V2BF16,       "V2BF16"},
     {OperandType::DATA_V2F16,        "V2F16"},
     {OperandType::DATA_HIF8X2,       "HIF8X2"},

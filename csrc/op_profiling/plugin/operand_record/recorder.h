@@ -84,7 +84,7 @@ AICORE_FUNC_HEAD void RecordOperandOperation(__gm__ uint8_t *memInfo, uint8_t op
 }
 
 template<InstrType instrType, OperandType operandType>
-AICORE_FUNC_HEAD void RecordMmadA5(__gm__ uint8_t *memInfo, uint64_t config, bool isMx = 0)
+AICORE_FUNC_HEAD void RecordMmadA5(__gm__ uint8_t *memInfo, uint64_t config, bool isMx = 0, bool scaleA = true)
 {
     uint64_t blockIdx = 0;
     uint64_t threadId = 0;
@@ -113,7 +113,8 @@ AICORE_FUNC_HEAD void RecordMmadA5(__gm__ uint8_t *memInfo, uint64_t config, boo
     uint64_t operands = 2 * static_cast<uint64_t>(mCnt) * FRACTAL_SIZE16 * nCnt * FRACTAL_SIZE16 * kCnt * k0;
 
     if (isMx) {
-        operands += kCnt * k0 * FRACTAL_SIZE16 * (mCnt + nCnt);
+        // FP16/BF16 x FP4 MX instructions scale B only; existing MX variants scale both inputs.
+        operands += static_cast<uint64_t>(kCnt) * k0 * FRACTAL_SIZE16 * ((scaleA ? mCnt : 0U) + nCnt);
     }
 
     OperandRecord record {1, operands, static_cast<uint64_t>(instrType)};

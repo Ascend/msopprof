@@ -945,16 +945,19 @@ void DataHandler::ParseOperandRecords(const std::string &recordBinPath)
 TypeOperandRecord DataHandler::GetOperandRecordMap(uint16_t blockId, const string &subBlockId, const string &opType)
 {
     TypeOperandRecord recordMap;
-    // 一个AICore的数据分为3个block。
+    // A6 每个逻辑核为 vector0/cube0；其他已支持平台为 vector0/vector1/cube0。
     // mix算子：    vector0，vector1，cube， vector0，vector1，cube
     // cube算子：   空，      空，     cube， 空，     空，     cube
     // vector算子： vector，  vector， 空，   vector， vector， 空
     size_t blockIndex = 0;
-    constexpr uint8_t subBlockNum = 3;
-    constexpr uint8_t vecBlockNum = 2;
+    const uint8_t vecBlockNum = chipType_ == ChipType::ASCEND960 ? 1 : 2;
+    const uint8_t subBlockNum = vecBlockNum + 1;
     constexpr uint8_t vector0Index = 0;
     constexpr uint8_t vector1Index = 1;
-    constexpr uint8_t cubeIndex = 2;
+    const uint8_t cubeIndex = vecBlockNum;
+    if (vecBlockNum == 1 && subBlockId == "vector1") {
+        return recordMap;
+    }
     if (subBlockId == "cube0") {
         blockIndex = blockId * subBlockNum + cubeIndex;
     }

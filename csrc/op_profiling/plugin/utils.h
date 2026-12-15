@@ -187,6 +187,7 @@ AICORE_FUNC_HEAD uint64_t GetDataBits(OperandType type)
         case OperandType::DATA_B4:
         case OperandType::DATA_E1M2:
         case OperandType::DATA_E2M1:
+        case OperandType::DATA_HIF4:
             return 4UL;
         case OperandType::DATA_B8:
         case OperandType::DATA_S8:

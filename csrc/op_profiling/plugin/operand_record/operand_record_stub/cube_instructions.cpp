@@ -98,3 +98,136 @@ MSOPPROF_REPORT(mad_mx_e5m2_e5m2, __cc__ void *c, __ca__ void *a, __cb__ void *b
 {
     RecordMmadA5<InstrType::MAD_MX_E5M2_E5M2, OperandType::DATA_E5M2>(memInfo, config, 1);
 }
+
+MSOPPROF_REPORT(mad_u8, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_U8, OperandType::DATA_U8>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_s8s4_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_S8S4_C310, OperandType::DATA_S8>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_f16s4_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_F16S4_C310, OperandType::DATA_F16>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_f16s8_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_F16S8_C310, OperandType::DATA_F16>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_f16e4m3_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_F16E4M3_C310, OperandType::DATA_F16>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_f16e5m2_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_F16E5M2_C310, OperandType::DATA_F16>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_bf16s4_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_BF16S4_C310, OperandType::DATA_BF16>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_bf16s8_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_BF16S8_C310, OperandType::DATA_BF16>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_bf16e4m3_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_BF16E4M3_C310, OperandType::DATA_BF16>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mad_bf16e5m2_c310, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_BF16E5M2_C310, OperandType::DATA_BF16>(memInfo, config);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_e4m3e1m2x2, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_E4M3_E1M2X2, OperandType::DATA_E4M3>(memInfo, config, 1);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_e4m3e2m1x2, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_E4M3_E2M1X2, OperandType::DATA_E4M3>(memInfo, config, 1);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_e5m2e1m2x2, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_E5M2_E1M2X2, OperandType::DATA_E5M2>(memInfo, config, 1);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_e5m2e2m1x2, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_E5M2_E2M1X2, OperandType::DATA_E5M2>(memInfo, config, 1);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_hif4hif4, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_HIF4X2_HIF4X2, OperandType::DATA_HIF4>(memInfo, config, 1);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_e4m3hif4, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_E4M3_HIF4X2, OperandType::DATA_E4M3>(memInfo, config, 1);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_e5m2hif4, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_E5M2_HIF4X2, OperandType::DATA_E5M2>(memInfo, config, 1);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_f16e2m1x2, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_F16_E2M1X2, OperandType::DATA_F16>(memInfo, config, 1, false);
+#endif
+}
+
+MSOPPROF_REPORT(mmad_mx_bf16e2m1x2, __cc__ void *c, __ca__ void *a, __cb__ void *b, uint64_t config)
+{
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 9201)
+    RecordMmadA5<InstrType::MAD_MX_BF16_E2M1X2, OperandType::DATA_BF16>(memInfo, config, 1, false);
+#endif
+}

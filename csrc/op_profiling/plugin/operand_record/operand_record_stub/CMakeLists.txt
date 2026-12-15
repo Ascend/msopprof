@@ -14,6 +14,9 @@ set(CCE_AICORE_ARCH_LIST
     "dav-c310"
     "dav-c310-vec"
     "dav-c310-cube"
+    "dav-920r1"
+    "dav-920r1-vec"
+    "dav-920r1-cube"
 )
 
 message(STATUS "msopprof dynamic binary instruction probes built for: ${CCE_AICORE_ARCH_LIST}")

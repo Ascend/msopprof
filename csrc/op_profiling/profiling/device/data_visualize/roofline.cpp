@@ -540,6 +540,7 @@ void RoofLineOfA5::CalCubeBaseData(int64_t cubeNum)
         {OperandType::DATA_E5M2, "Quarter Precision"}, // FP8
         {OperandType::DATA_E1M2, "Eighth Precision"},  // FP4
         {OperandType::DATA_E2M1, "Eighth Precision"},  // FP4
+        {OperandType::DATA_HIF4, "Eighth Precision"},  // HIF4
     };
     static const map<string, uint64_t> typeOpsMap = {
         {"Single Precision",  4096},
@@ -579,7 +580,7 @@ static void UpdateOperandRecordsForCalVecBaseData(map<string, OperandRecord>& re
     if (operands == 0) {
         return;
     }
-    if (operandType <= OperandType::DATA_FLOAT_MAX) {
+    if (operandType <= OperandType::DATA_FLOAT_MAX || operandType == OperandType::DATA_HIF4) {
         records["Float"].operands = SafeAdd(records["Float"].operands, operands, "roofline operands");
     } else {
         records["Integer"].operands = SafeAdd(records["Integer"].operands, operands, "roofline operands");
