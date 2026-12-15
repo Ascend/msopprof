@@ -1,6 +1,6 @@
 # **典型案例**
 
-本文档介绍算子性能优化的典型案例，通过msOpProf工具的指令流水图分析算子瓶颈并开启double buffer优化，以及配合mstx接口实现范围级重放，适用于需要定位并提升算子性能的用户。
+本文档介绍算子性能优化的典型案例，通过msOpProf工具的指令流水图分析算子瓶颈并开启double buffer优化，以及配合msTX接口实现范围级重放，适用于需要定位并提升算子性能的用户。
 
 ## 通过指令流水图优化算子
 
@@ -10,7 +10,7 @@
 
 **操作步骤**
 
-1. 参考[msopprof simulator用户指南](../user_guide/msopprof_simulator_user_guide.md)，将算子仿真性能数据采集得到的visualize\_data.bin文件导入MindStudio Insight，具体导入操作请参考《MindStudio Insight用户指南》的“[导入性能数据](https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/user_guide/basic_operations.md#%E5%AF%BC%E5%85%A5%E6%95%B0%E6%8D%AE)”章节。<a id="导入数据"></a>
+1. 参考[msOpProf simulator用户指南](../user_guide/msopprof_simulator_user_guide.md)，将算子仿真性能数据采集得到的visualize\_data.bin文件导入MindStudio Insight，具体导入操作请参考《MindStudio Insight用户指南》的“[导入性能数据](https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/user_guide/basic_operations.md#%E5%AF%BC%E5%85%A5%E6%95%B0%E6%8D%AE)”章节。<a id="导入数据"></a>
 2. 以一个Vector算子片段为例，查看算子指令流水图。
 
     可以发现MTE2流水在VADD计算时，没有执行搬运指令，且MTE2流水为该算子的性能瓶颈，需提高MTE2的搬运效率以实现算子性能优化。
@@ -21,7 +21,7 @@
 
     算子核函数中，可通过将TPipe中InitBuffer的第二个参数（BUFFER\_NUM）值从1修改为2，开启double buffer，InitBuffer的使用可参考《Ascend C算子开发接口》中的“基础API \> 内存管理与同步控制 \> TPipe \> [InitBuffer](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/zh/api/SIMD-API/basic_api/resource_management/TPipe/InitBuffer.md)”章节。
 
-    ```CPP
+    ```cpp
     constexpr int32_t BUFFER_NUM = 2;        // tensor num for each queue
     ...
     pipe.InitBuffer(inQueueY, BUFFER_NUM, 1024 * sizeof(half));
@@ -44,7 +44,7 @@
 
 **概述**
 
-展示如何使用msOpProf工具配合mstx接口实现范围级重放，以保留算子执行时上下文的L2Cache信息。
+展示如何使用msOpProf工具配合mstx接口实现范围级重放，以保留算子执行时上下文的L2 Cache信息。
 
 **前期准备**
 
@@ -53,7 +53,7 @@
 > [!NOTE]
 >
 > - mstxRangeStartA和mstxRangeEnd接口需成对调用，不支持交叉调用。每一对mstx API中包含的算子为一个重放范围，该重放范围内算子的Stream不能改变。
-> - 每一个重放范围能采集的算子数量受[OpBasicInfo（算子基础信息）](../user_guide/./msopprof_performance_data.md#opbasicinfo算子基础信息)中算子Block Dim数量限制，建议不超过50个。
+> - 每一个重放范围能采集的算子数量受[OpBasicInfo（算子基础信息）](../user_guide/msopprof_performance_data.md#opbasicinfo算子基础信息)中算子Block Dim数量限制，建议不超过50个。
 > - 使用该功能时，不支持与--aic-metrics=MemoryDetail、--aic-metrics=TimelineDetail及--aic-metrics=Source同时使能；不建议与--kill=true同时使能，否则可能导致采集的算子数据缺失。
 > - 在进行范围级重放时，执行算子SynchronizeStream可能会失败，建议在mstxRangeEnd接口调用结束后再执行。
 > - 该功能仅适用于Atlas A3系列产品、Atlas A2系列产品以及Ascend 950PR&950DT系列产品。
@@ -100,7 +100,7 @@ mstx.range_end(range2_id)
         msopprof --replay-mode=range --mstx=true --mstx-include="range1" --launch-count=10 python3 test.py
         ```
 
-    2. 工具生成Sub、Mul算子的调优数据，且两个算子之间的L2Cache信息会保留。具体性能文件介绍请参考[表4 msOpProf模式文件介绍](../user_guide/msopprof_user_guide.md#工具使用)。
+    2. 工具生成Sub、Mul算子的调优数据，且两个算子之间的L2 Cache信息会保留。具体性能文件介绍请参考[表4 msOpProf模式文件介绍](../user_guide/msopprof_user_guide.md#工具使用)。
 
         ```text
         OPPROF_{timestamp}_XXX
@@ -123,7 +123,7 @@ mstx.range_end(range2_id)
         msopprof --replay-mode=range --mstx=true --launch-count=10 python3 test.py
         ```
 
-    2. 工具将会先后执行“range1”和“range2”范围级重放，生成Sub、Mul、Div、Abs、Add算子的调优数据，每次重放算子之间的L2Cache信息会保留，但两次重放的L2Cache信息互相独立。但因为“range2”和“range3”存在范围交叉，则仅第一个范围生效，“range3”将无效。具体性能文件介绍请参考[表4 msOpProf模式文件介绍](../user_guide/msopprof_user_guide.md#工具使用)。
+    2. 工具将会先后执行“range1”和“range2”范围级重放，生成Sub、Mul、Div、Abs、Add算子的调优数据，每次重放算子之间的L2 Cache信息会保留，但两次重放的L2 Cache信息互相独立。但因为“range2”和“range3”存在范围交叉，则仅第一个范围生效，“range3”将无效。具体性能文件介绍请参考[表4 msOpProf模式文件介绍](../user_guide/msopprof_user_guide.md#工具使用)。
 
         ```text
         OPPROF_{timestamp}_XXX

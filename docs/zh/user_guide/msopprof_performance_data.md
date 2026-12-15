@@ -1,10 +1,10 @@
-# msopprof模式性能数据
+# msOpProf模式性能数据
 
 本文档介绍msopprof模式采集的算子性能数据，逐项说明ArithmeticUtilization、L2Cache、Memory、MemoryUB、PipeUtilization、ResourceConflictRatio等csv文件的字段含义与优化建议，适用于基于msopprof数据进行算子性能分析的开发者。
 
 ## ArithmeticUtilization（Cube及Vector类型指令耗时和占比）
 
-Cube及Vector类型指令的cycle占比数据ArithmeticUtilization.csv，建议优化算子逻辑，减少冗余计算指令。详情介绍请参见下表中的字段说明。
+ArithmeticUtilization.csv记录Cube及Vector类型指令的cycle占比数据，因此建议优化算子逻辑，减少冗余计算指令。详情介绍请参见下表中的字段说明。
 
 <!-- npu="A3,910b" id1 -->
 **Atlas A3系列产品及Atlas A2系列产品**
@@ -103,7 +103,7 @@ Cube及Vector类型指令的cycle占比数据ArithmeticUtilization.csv，建议�
 
 ## L2Cache（L2 Cache命中率）
 
-L2 Cache命中率数据L2Cache.csv，影响MTE2（Memory Transfer Engine 2，数据搬入单元），建议合理规划数据搬运逻辑，提高命中率。详情介绍请参见下表中的字段说明。
+L2Cache.csv记录L2 Cache命中率数据，该命中率主要影响MTE2（Memory Transfer Engine 2，数据搬入单元）的数据搬入效率，因此建议合理规划数据搬运逻辑，提高命中率。详情介绍请参见下表中的字段说明。
 
 <!-- npu="A3,910b" id4 -->
 **Atlas A3系列产品及Atlas A2系列产品**
@@ -487,7 +487,7 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 > [!NOTE]
 >
 > - 单位GB/s表示每秒传输1GB的数据量。
-> - 表中的字段说明里每一个ratio的total cycle表示的是cube核或者vector核上的cycle数，其中ai*分为aic和aiv，aic指的是cube，aiv指的是vector。
+> - 表中的字段说明里每一个ratio的total cycle表示的是Cube核或者Vector核上的cycle数，其中ai*分为AIC和AIV，AIC指的是Cube，AIV指的是Vector。
 
 <!-- npu="A3,910b" id15 -->
 **Atlas A3系列产品及Atlas A2系列产品**
@@ -512,19 +512,19 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 |aiv_vec_ratio|代表Vec类型指令（向量类运算指令）的cycle数在total cycle数中的占用比。|
 |aic_cube_time(us)|代表Cube类型指令（fp16及s16矩阵类运算指令）耗时。|
 |aic_cube_ratio|代表Cube类型指令（fp16及s16矩阵类运算指令）的cycle数在total cycle数中的占用比。|
-|ai*_scalar_time(us)|代表scalar类型指令（标量类运算指令）耗时。|
-|ai*_scalar_single_time(us)|代表scalar类型指令（标量类运算指令）的单发（一拍发射一条指令）指令时间。|
-|ai*_scalar_dual_time(us)|代表scalar类型指令（标量类运算指令）的双发（一拍发射两条指令）指令时间。|
-|ai*_scalar_wait_time(us)|代表scalar类型指令（标量类运算指令）的核内wait指令阻塞的时间。|
-|ai*_scalar_wait_id*_time(us)|代表scalar类型指令（标量类运算指令）的核间wait指令ID阻塞的时间。<br>“id*”为占位符，实际可对应ID0到ID15的任意核编号。<br>核间同步指标ai*_scalar_wait_id0_time到ai*_scalar_wait_id15_time仅在有数据的时候进行展示。|
-|aic_scalar_mte1_stall_time(us)|代表scalar类型指令（标量类运算指令）因MTE1 IQ队列已满所造成的阻塞时间。|
-|ai*_scalar_mte2_stall_time(us)|代表scalar类型指令（标量类运算指令）因MTE2 IQ队列已满所造成的阻塞时间。|
-|ai*_scalar_mte3_stall_time(us)|代表scalar类型指令（标量类运算指令）因MTE3 IQ队列已满所造成的阻塞时间。|
-|aic_scalar_cube_stall_time(us)|代表scalar类型指令（标量类运算指令）因CUBE IQ队列已满所造成的阻塞时间。|
-|aiv_scalar_vector_stall_time(us)|代表scalar类型指令（标量类运算指令）因VECTOR IQ队列已满所造成的阻塞时间。|
-|ai*_scalar_wait_ib_time(us)|代表scalar类型指令（标量类运算指令）的IB等待ICache时间。|
-|aiv_scalar_stall_by_ub_time(us)|代表scalar类型指令（标量类运算指令）被UB阻塞的时间。|
-|ai*_scalar_ratio|代表scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
+|ai*_scalar_time(us)|代表Scalar类型指令（标量类运算指令）耗时。|
+|ai*_scalar_single_time(us)|代表Scalar类型指令（标量类运算指令）的单发（一拍发射一条指令）指令时间。|
+|ai*_scalar_dual_time(us)|代表Scalar类型指令（标量类运算指令）的双发（一拍发射两条指令）指令时间。|
+|ai*_scalar_wait_time(us)|代表Scalar类型指令（标量类运算指令）的核内wait指令阻塞的时间。|
+|ai*_scalar_wait_id*_time(us)|代表Scalar类型指令（标量类运算指令）的核间wait指令ID阻塞的时间。<br>“id*”为占位符，实际可对应ID0到ID15的任意核编号。<br>核间同步指标ai*_scalar_wait_id0_time到ai*_scalar_wait_id15_time仅在有数据的时候进行展示。|
+|aic_scalar_mte1_stall_time(us)|代表Scalar类型指令（标量类运算指令）因MTE1 IQ队列已满所造成的阻塞时间。|
+|ai*_scalar_mte2_stall_time(us)|代表Scalar类型指令（标量类运算指令）因MTE2 IQ队列已满所造成的阻塞时间。|
+|ai*_scalar_mte3_stall_time(us)|代表Scalar类型指令（标量类运算指令）因MTE3 IQ队列已满所造成的阻塞时间。|
+|aic_scalar_cube_stall_time(us)|代表Scalar类型指令（标量类运算指令）因Cube IQ队列已满所造成的阻塞时间。|
+|aiv_scalar_vector_stall_time(us)|代表Scalar类型指令（标量类运算指令）因Vector IQ队列已满所造成的阻塞时间。|
+|ai*_scalar_wait_ib_time(us)|代表Scalar类型指令（标量类运算指令）的IB等待ICache时间。|
+|aiv_scalar_stall_by_ub_time(us)|代表Scalar类型指令（标量类运算指令）被UB阻塞的时间。|
+|ai*_scalar_ratio|代表Scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |aic_fixpipe_time(us)|代表fixpipe类型指令（L0C->GM/L1搬运类指令）耗时。|
 |aic_fixpipe_ratio|代表fixpipe类型指令（L0C->GM/L1搬运类指令）的cycle数在total cycle数中的占用比。|
 |aic_mte1_time(us)|代表MTE1类型指令（L1->L0A/L0B搬运类指令）耗时，不包括搬运等待时间。|
@@ -559,8 +559,8 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 |aic_total_cycles|该Task被分配到每个AI Core计算单元上后，每个AI Core计算单元上的执行的cycle总数。|
 |aic_cube_time(us)|代表Cube类型指令（fp16及s16矩阵类运算指令）耗时。|
 |aic_cube_ratio|代表Cube类型指令（fp16及s16矩阵类运算指令）的cycle数在total cycle数中的占用比。|
-|aic_scalar_time(us)|代表scalar类型指令（标量类运算指令）耗时。|
-|aic_scalar_ratio|代表scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
+|aic_scalar_time(us)|代表Scalar类型指令（标量类运算指令）耗时。|
+|aic_scalar_ratio|代表Scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |aic_mte1_time(us)|代表MTE1类型指令（L1->L0A/L0B搬运类指令）耗时，不包括搬运等待时间。|
 |aic_mte1_ratio|代表MTE1类型指令（L1->L0A/L0B搬运类指令）的cycle数在total cycle数中的占用比。|
 |aic_mte2_time(us)|代表MTE2类型指令（GM->AI Core搬运类指令）耗时。|
@@ -595,8 +595,8 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 |aiv_vec_ratio|代表Vec类型指令（向量类运算指令）的cycle数在total cycle数中的占用比。|
 |aic_cube_time(us)|代表Cube类型指令（fp16及s16矩阵类运算指令）耗时。|
 |aic_cube_ratio|代表Cube类型指令（fp16及s16矩阵类运算指令）的cycle数在total cycle数中的占用比。|
-|ai*_scalar_time(us)|代表scalar类型指令（标量类运算指令）耗时。|
-|ai*_scalar_ratio|代表scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
+|ai*_scalar_time(us)|代表Scalar类型指令（标量类运算指令）耗时。|
+|ai*_scalar_ratio|代表Scalar类型指令（标量类运算指令）的cycle数在total cycle数中的占用比。|
 |aic_fixpipe_time(us)|代表fixpipe类型指令（L0C->GM/L1搬运类指令）耗时。|
 |aic_fixpipe_ratio|代表fixpipe类型指令（L0C->GM/L1搬运类指令）的cycle数在total cycle数中的占用比。|
 |aic_mte1_time(us)|代表MTE1类型指令（L1->L0A/L0B搬运类指令）耗时，不包括搬运等待时间。|

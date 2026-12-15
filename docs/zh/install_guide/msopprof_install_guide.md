@@ -1,6 +1,6 @@
 # msOpProf安装指南
 
-<br>
+本文档介绍msOpProf工具的安装方法，涵盖在线安装、离线安装和源码安装三种方式，以及安装验证、卸载与升级操作，适用于需要安装或升级msOpProf的用户。
 
 ## 1. 安装说明
 
@@ -88,7 +88,7 @@ chmod +x mindstudio-opprof_<version>_<arch>.run
 mindstudio-opprof package install success!
 ```
 
-若系统中已安装该工具的旧版本，安装过程中会提示是否替换；输入 "y" 可执行覆盖安装。
+若系统中已安装该工具的旧版本，安装过程中会提示是否替换；输入“y”可执行覆盖安装。
 
 > [!NOTE]
 >
@@ -129,7 +129,7 @@ msopprof --help
    python3 ms_install.py uninstall {tools_name}
    ```
 
-   其中{tools_name}配置为需卸载的工具名称，可通过`python3 ms_install.py help`命令查询，在打印信息中的Available Tools字段下显示工具名称。
+   其中`{tools_name}`配置为需卸载的工具名称，可通过`python3 ms_install.py help`命令查询，在打印信息中的Available Tools字段下显示工具名称。
 
    卸载成功打印如下信息：
 

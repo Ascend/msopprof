@@ -256,11 +256,11 @@
 >    同理，所有input和output中的type和shape的取值个数也需要保持一致。
 > - 一个算子所有“input”中参数取值的个数都要一致，否则测试用例生成会失败。所有“input”中的type和shape的取值个数也需要保持一致。
 
-## mstx扩展功能
+## msTX扩展功能
 
-### mstx接口简介
+### msTX接口简介
 
-mstx接口是MindStudio提供的一个性能分析接口，它允许用户在应用程序中插入特定的标记，以便在性能分析时能够更精确地定位关键代码区域，具体接口明细请参见[**表 3** C/C++ mstx接口列表](#C-mstx接口列表)和[**表 4** Python mstx接口列表](#Python-mstx接口列表)。具体接口的使用情况请参考《[MindStudio Tools Extension Library接口文档](https://gitcode.com/Ascend/mstx/blob/master/docs/zh/api_reference/README.md)》。
+msTX接口是MindStudio提供的一个性能分析接口，它允许用户在应用程序中插入特定的标记，以便在性能分析时能够更精确地定位关键代码区域，具体接口明细请参见[**表 3** C/C++ mstx接口列表](#C-mstx接口列表)和[**表 4** Python mstx接口列表](#Python-mstx接口列表)。具体接口的使用情况请参考《[MindStudio Tools Extension Library接口文档](https://gitcode.com/Ascend/mstx/blob/master/docs/zh/api_reference/README.md)》。
 
 **表 3** C/C++ mstx接口列表<a id="C-mstx接口列表"></a>
 
@@ -279,7 +279,7 @@ mstx接口是MindStudio提供的一个性能分析接口，它允许用户在应
 ### mstx接口的使用
 
 - msOpProf工具允许用户通过mstx接口实现特定算子调优的功能，使用mstx接口可以自定义采集代码段范围内或指定关键函数的开始和结束时间点，并识别关键函数或计算API等信息，对性能问题快速定界。
-- 默认情况下mstx接口不使能。若用户在应用程序中调用mstx接口，工具会根据具体使用场景使能mstx打点功能。例如配置--mstx=true使能用户程序中的mstx API，并可以通过--mstx-include使能用户程序中特定的mstx API，具体使用可分别参见msopprof模式用户指南的“[命令参考](./msopprof_user_guide.md#命令参考)”和msopprof simulator模式用户指南的“[命令参考](./msopprof_simulator_user_guide.md#命令参考)”中的--mstx和--mstx-include参数。
+- 默认情况下mstx接口不使能。若用户在应用程序中调用mstx接口，工具会根据具体使用场景使能mstx打点功能。例如配置--mstx=true使能用户程序中的mstx API，并可以通过--mstx-include使能用户程序中特定的mstx API，具体使用可分别参见msOpProf模式用户指南的“[命令参考](./msopprof_user_guide.md#命令参考)”和msopprof simulator模式用户指南的“[命令参考](./msopprof_simulator_user_guide.md#命令参考)”中的--mstx和--mstx-include参数。
 - mstx当前提供了两种API的使用方式：库文件和头文件，以[样例](https://gitcode.com/cann/cann-learning-hub/tree/8.5.0/tutorials/ascendc_operator_development/03_intermediate_vector_operator_development/src/custom_op_04)为例：
 
     > [!NOTE]

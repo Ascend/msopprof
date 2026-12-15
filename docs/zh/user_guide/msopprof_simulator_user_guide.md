@@ -1,10 +1,10 @@
-# msopprof simulator模式用户指南
+# msOpProf simulator模式用户指南
 
 本文档介绍msOpProf工具仿真运行模式的使用方法，涵盖指令流水图、算子代码热点图、内存通路吞吐率波形图和性能数据文件的查看与解析，适用于需要在无硬件环境下完成算子仿真调优的开发者。
 
 ## 简介
 
-MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析运行在AI处理器上算子的关键性能指标，用户可根据输出的性能数据，快速定位算子的软、硬件性能瓶颈，提升算子性能的分析效率。
+MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析运行在AI处理器上的算子的关键性能指标，用户可根据输出的性能数据，快速定位算子的软、硬件性能瓶颈，提升算子性能的分析效率。
 
 当前支持基于[上板（msopprof）](./msopprof_user_guide.md)或仿真（msopprof simulator）运行模式和不同文件形式（可执行文件或算子二进制.o文件）进行性能数据的采集和自动解析。
 
@@ -34,8 +34,8 @@ MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析�
 | 单算子API调用场景 | [单算子API调用场景](./msopprof_usage.md#采集api调用单算子的性能数据) |
 | PyTorch 框架接入算子 | [PyTorch 框架算子调用场景](./msopprof_usage.md#采集pytorch框架算子的性能数据) |
 | Triton-Ascend 算子 | [Triton 算子调用场景](./msopprof_usage.md#采集triton算子的性能数据) |
-| catlass算子 | [catlass算子调用场景](./msopprof_usage.md#采集catlass算子的性能数据) |
-| catlass dsl算子 | [catlass dsl算子调用场景](./msopprof_usage.md#采集catlass-dsl算子的性能数据) |
+| CATLASS算子 | [CATLASS算子调用场景](./msopprof_usage.md#采集catlass算子的性能数据) |
+| CATLASS DSL算子 | [CATLASS DSL算子调用场景](./msopprof_usage.md#采集catlass-dsl算子的性能数据) |
 
 ## 使用前准备
 
@@ -58,7 +58,7 @@ MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析�
 ## 注意事项
 
 - msOpProf工具的使用依赖CANN包中的msopprof可执行文件，该文件中的接口使用和msopprof一致，该文件为CANN包自带，无需单独安装。
-- 通过键盘输入“CTRL+C”后，算子执行将会被停止，工具会根据当前已有信息生成性能数据文件。若不需要生成该文件，可再次在键盘输入“CTRL+C”指令。
+- 通过键盘输入“CTRL+C”后，算子执行将会被停止，工具会根据当前已有信息生成性能数据文件。若不需要生成该文件，可再次在键盘上输入“CTRL+C”指令。
 - 若未指定--output参数，需确保其他用户不具备当前路径的上一级目录的写入权限。
 - 使用msopprof simulator之前，用户需保证app功能正常。
 - 不支持在同一个Device侧同时拉起多个性能采集任务。
@@ -67,8 +67,8 @@ MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析�
     - 建议限制对可执行文件或用户程序（_application_）的操作权限，避免提权风险。
     - 不建议进行高危操作（删除文件、删除目录、修改密码及提权命令等），避免安全风险。
 - 仿真器库的默认加载目录因平台而异：Ascend 950PR&950DT系列产品必须通过`--soc-version`指定芯片类型，不支持通过`LD_LIBRARY_PATH`选择仿真器。此时，若应用程序二进制通过`DT_RPATH`链接`${INSTALL_DIR}/tools/simulator/<soc-version>/lib`目录下的仿真库，则使用该`lib`目录；其他情况使用`--soc-version`所指定仿真器下的`camodel`目录。Atlas A2系列产品和Atlas A3系列产品默认加载`${INSTALL_DIR}/tools/simulator/<soc-version>/lib`目录；未指定`--soc-version`时，仍可通过`LD_LIBRARY_PATH`指定仿真器库。
-- Ascend 950PR&950DT系列产品支持NPU模式编译或sim模式编译的AscendC算子运行仿真，若算子以NPU模式编译，则使用`${INSTALL_DIR}/tools/simulator/<soc-version>/camodel`目录仿真器运行仿真，若以sim模式编译，则根据编译时链接的仿真库动态选择仿真器。
-- Ascend950DT系列产品拉起仿真，若算子目录下存在log目录或者仿真运行过程中中断程序，可能会写入部分仿真器运行日志，用户无需感知，可以直接删除。
+- Ascend 950PR&950DT系列产品支持NPU模式编译或sim模式编译的Ascend C算子运行仿真，若算子以NPU模式编译，则使用`${INSTALL_DIR}/tools/simulator/<soc-version>/camodel`目录仿真器运行仿真，若以sim模式编译，则根据编译时链接的仿真库动态选择仿真器。
+- Ascend 950PR&950DT系列产品拉起仿真，若算子目录下存在log目录或者仿真运行过程中中断程序，可能会写入部分仿真器运行日志，用户无需感知，可以直接删除。
 
 ## 命令参考
 
@@ -121,7 +121,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 </td>
 <td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p144881915145316">指定要采集的算子名称，支持使用算子名前缀进行模糊匹配。如果不指定，则只对程序运行过程中调度的第一个算子进行采集。</p>
 <p id="p1096710195115">注意事项：</p>
-<ul id="zh-cn_topic_0000002016036877_ul1548815153532"><li>需与--application配合使用，限制长度为1024，仅支持<strong id="zh-cn_topic_0000002016036877_b098232112217">A-Za-z0-9</strong>_中的一个或多个字符。</li><li>需要采集多个算子时，支持使用符号"|"进行拼接。例如，--kernel-name="add|abs"表示采集前缀名为add和abs的算子。</li><li>具体采集的算子数量由--launch-count参数值决定。</li><li>支持使用通配符（*）匹配任意长度字符。</li></ul>
+<ul id="zh-cn_topic_0000002016036877_ul1548815153532"><li>需与--application配合使用，限制长度为1024，仅支持<strong id="zh-cn_topic_0000002016036877_b098232112217">A-Za-z0-9</strong>_中的一个或多个字符。</li><li>需要采集多个算子时，支持使用符号“|”进行拼接。例如，--kernel-name="add|abs"表示采集前缀名为add和abs的算子。</li><li>具体采集的算子数量由--launch-count参数值决定。</li><li>支持使用通配符（*）匹配任意长度字符。</li></ul>
 </td>
 <td class="cellrowborder" valign="top" width="11.741174117411742%" headers="mcps1.2.4.1.3 "><p id="zh-cn_topic_0000002016036877_p14113143410333">否</p>
 </td>
@@ -151,7 +151,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 </td>
 <td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p6422922184820">该参数适用于算子分布均匀的情况时，可使用--core-id参数指定部分逻辑核的id，解析部分核的仿真数据。</p>
 <p id="zh-cn_topic_0000002016036877_p12184631113">核id的取值范围为[0,49]。</p>
-<p id="p64136401232">若要解析多个核的仿真数据时，需要使用符号"|"进行拼接。例如，--core-id="0|31"表示解析核id为0和31的仿真数据。</p>
+<p id="p64136401232">若要解析多个核的仿真数据时，需要使用符号“|”进行拼接。例如，--core-id="0|31"表示解析核id为0和31的仿真数据。</p>
 <p id="p112723421038">--core-id设置对PMSampling参数不生效，PMSampling参数解析全部核。</p>
 </td>
 <td class="cellrowborder" valign="top" width="11.741174117411742%" headers="mcps1.2.4.1.3 "><p id="zh-cn_topic_0000002016036877_p141391351105514">否</p>
@@ -184,11 +184,11 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 </td>
 <td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p20116734123316">该参数支持在<span>msOpProf</span>工具中使能用户指定mstx API。</p>
 <p id="zh-cn_topic_0000002016036877_p17496184815597">若不配置，则默认使能所有用户代码中使用的mstx API。</p>
-<p id="zh-cn_topic_0000002016036877_p21163341332">若配置，--mstx-include仅使能用户指定的mstx API。--mstx-include的输入为用户调用mstx函数时传入的message字符串，多个字符串需使用"|"拼接。</p>
+<p id="zh-cn_topic_0000002016036877_p21163341332">若配置，--mstx-include仅使能用户指定的mstx API。--mstx-include的输入为用户调用mstx函数时传入的message字符串，多个字符串需使用“|”拼接。</p>
 <p id="zh-cn_topic_0000002016036877_p15116334153320">具体举例如下：</p>
 <pre class="code_wrap" id="zh-cn_topic_0000002016036877_screen171163344333">--mstx=true --mstx-include="hello|hi" //仅使能用户传入mstx函数中message参数为hello和hi的mstx API</pre>
 <p id="p101653252417">不可单独配置，需要与--mstx配合使用。</p>
-<p id="p1943922619417">仅支持message为A-Z a-z 0-9 _这些字符，使用"|"进行拼接。</p>
+<p id="p1943922619417">仅支持message为A-Z a-z 0-9 _这些字符，使用“|”进行拼接。</p>
 </td>
 <td class="cellrowborder" valign="top" width="11.741174117411742%" headers="mcps1.2.4.1.3 "><p id="zh-cn_topic_0000002016036877_p2116334183316">否</p>
 </td>
@@ -287,7 +287,7 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
         >    git clone https://gitcode.com/cann/asc-devkit.git -b 9.0.0
         >    ```
 
-        ```shell
+        ```cmake
         target_compile_options(add PRIVATE
             $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201 -g -O2>
             # $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-3510>
@@ -327,7 +327,7 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
 > - 用户需在编译配置文件中添加-DASCENDC\_TRACE\_ON，具体修改方法可参考以下样例工程。<a id="添加-DASCENDC_TRACE_ON"></a>
 >    [basic_api_tque_add算子工程](https://gitcode.com/cann/asc-devkit/tree/9.0.0/examples/01_simd_cpp_api/00_introduction/01_add/basic_api_tque_add)，需在`${git_clone_path}/asc-devkit/examples/01_simd_cpp_api/00_introduction/01_add/basic_api_tque_add/CMakeLists.txt`文件中，在`target_compile_options`的ASC语言选项中新增`-DASCENDC_TRACE_ON`，并根据实际部署的NPU硬件架构选择对应的 `npu-arch` 参数，例如Ascend 950PR&950DT系列产品需改为`dav-3510`。本样例参数值`dav-2201`适用于Atlas A2/A3系列产品。
 >
->    ```shell
+>    ```cmake
 >   target_compile_options(add PRIVATE
 >       $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201 -DASCENDC_TRACE_ON>
 >       # $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-3510>
@@ -435,7 +435,7 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
     </tr>
     <tr id="zh-cn_topic_0000002144027017_row122210529111"><td class="cellrowborder" valign="top" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000002144027017_p16704831191719">visualize_data.bin</p>
     </td>
-    <td class="cellrowborder" valign="top" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000002144027017_p1868245716246">仿真流水图和仿真热点函数等信息可视化呈现文件。</p>
+    <td class="cellrowborder" valign="top" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000002144027017_p1868245716246">仿真流水图和仿真热点函数等信息的可视化呈现文件。</p>
     </td>
     </tr>
     <tr id="zh-cn_topic_0000002144027017_row0967102412137"><td class="cellrowborder" valign="top" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000002144027017_p870473141716">trace.json</p>
@@ -453,7 +453,7 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
 
 ### 功能说明
 
-通过msopprof simulator运行模式生成的visualize\_data.bin文件或trace.json文件，并进行可视化呈现。指令流水图以指令维度展示时序关系，并关联调用栈快速定位瓶颈位置。
+通过msopprof simulator运行模式生成的visualize\_data.bin文件或trace.json文件进行可视化呈现。指令流水图以指令维度展示时序关系，并关联调用栈快速定位瓶颈位置。
 
 **注意事项**
 
@@ -468,7 +468,7 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
 
 - Chrome浏览器
 
-    在Chrome浏览器中输入“chrome://tracing”地址，并将通过msopprof simulator运行模式生成指令流水图文件（trace.json）拖到空白处打开，在键盘上输入快捷键（W：放大，S：缩小，A：左移，D：右移）可进行查看。关键字段说明如[**表 5** 关键字段说明](#关键字段说明)。
+    在Chrome浏览器中输入“chrome://tracing”地址，并将通过msopprof simulator运行模式生成的指令流水图文件（trace.json）拖到空白处打开，在键盘上输入快捷键（W：放大，S：缩小，A：左移，D：右移）可进行查看。关键字段说明如[**表 5** 关键字段说明](#关键字段说明)。
 
     **表 5** 关键字段说明<a id="关键字段说明"></a>
 
@@ -506,8 +506,8 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
     - 支持在选中详情展示与GM有关指令的数据搬运量。
     - 仅Ascend 950PR&950DT系列产品支持展示ub_bank_conflicts总览和ub_bank_conflict_locations详情。
 
-    **图 2** scalar耗时展示<a id="scalar耗时展示"></a>
-    ![仿真流水图中Scalar头开销展示，标注cache_time与ccu_time两段耗时](../figures/仿真流水图展示scalar耗时.png "scalar耗时展示")
+    **图 2** Scalar耗时展示<a id="scalar耗时展示"></a>
+    ![仿真流水图中Scalar头开销展示，标注cache_time与ccu_time两段耗时](../figures/仿真流水图展示scalar耗时.png "Scalar耗时展示")
 
     - 通过设置`--aic-metrics=Overhead`来控制Scalar头开销功能是否使能。
     - Scalar头开销的时间可以划分为cache和ccu两部分开销。cache_time表示指令从ICache发出到进入IQ的时间，ccu_time表示指令从进入IQ到pop出去的时间。
@@ -542,7 +542,7 @@ trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visu
 
 - 在界面顶部，可切换计算单元和核函数文件。
 - 在左侧界面，提供算子核函数各行代码对应的耗时、寄存器使用情况、Vector计算类指令在UB Bank上读和写的冲突情况、Vector计算单元利用率、与GM有关的数据搬运量及对应的指令数，帮助开发者快速定位瓶颈代码行。
-- 在右侧界面，提供具体的指令耗时、寄存器使用情况、与GM有关的数据搬运量、Vector计算类指令在UB Bank上读和写的冲突情况、Vector计算单元利用率、执行次数及与代码相关联，帮助开发者进一步分析代码耗时长的原因。
+- 在右侧界面，提供具体的指令耗时、寄存器使用情况、与GM有关的数据搬运量、Vector计算类指令在UB Bank上读和写的冲突情况、Vector计算单元利用率、执行次数及与代码相关联的信息，帮助开发者进一步分析代码耗时长的原因。
 
 > [!NOTE]
 >

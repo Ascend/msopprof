@@ -1,6 +1,6 @@
 # msOpProf使用场景
 
-本文档介绍msOpProf工具的使用场景，展示如何使用msOpProf采集Kernel直调、API调用、PyTorch、Triton、catlass、CATLASS DSL和MC2等场景下算子的上板与仿真性能数据，适用于需要采集算子性能数据的开发人员。
+本文档介绍msOpProf工具的使用场景，展示如何使用msOpProf采集Kernel直调、API调用、PyTorch、Triton、CATLASS、CATLASS DSL和MC2等场景下算子的上板与仿真性能数据，适用于需要采集算子性能数据的开发人员。
 
 ## 采集Kernel直调方式Ascend C算子的性能数据
 
@@ -18,7 +18,7 @@ Kernel直调场景，详细信息可参考《Ascend C算子开发指南》中“
     git clone https://gitcode.com/cann/asc-devkit.git -b 9.0.0
     ```
 
-- 分别参考msopprof模式用户指南的“[使用前准备](../user_guide/msopprof_user_guide.md#使用前准备)”和msopprof simulator模式用户指南的“[使用前准备](../user_guide/msopprof_simulator_user_guide.md#使用前准备)”完成相关环境变量配置，为采集算子上板和仿真调优数据做准备。
+- 分别参考《msOpProf模式用户指南》的“[使用前准备](../user_guide/msopprof_user_guide.md#使用前准备)”和《msOpProf simulator模式用户指南》的“[使用前准备](../user_guide/msopprof_simulator_user_guide.md#使用前准备)”完成相关环境变量配置，为采集算子上板和仿真调优数据做准备。
 
 **操作步骤**
 
@@ -76,7 +76,7 @@ Kernel直调场景，详细信息可参考《Ascend C算子开发指南》中“
 
     > [!NOTE]
     >
-    > 其它算子调用场景下获取的性能数据文件，可使用相同方式查看。
+    > 其他算子调用场景下获取的性能数据文件，可使用相同方式查看。
 
 ## 采集API调用单算子的性能数据
 
@@ -192,17 +192,17 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
 
     > [!NOTE]
     >
-    > 该样例算子已经去除了其它非Triton算子的冗余计算，仅保留一个需要采集仿真性能的Triton算子add_kernel，可极大节约仿真运行的整体耗时。即使指定了--kernel-name的情况下，仿真器仍会按照算子顺序依次运行，因此建议仿真运行前减少非必要的算子。
+    > 该样例算子已经去除了其他非Triton算子的冗余计算，仅保留一个需要采集仿真性能的Triton算子add_kernel，可极大节约仿真运行的整体耗时。即使指定了--kernel-name的情况下，仿真器仍会按照算子顺序依次运行，因此建议仿真运行前减少非必要的算子。
 
-## 采集catlass算子的性能数据
+## 采集CATLASS算子的性能数据
 
 **概述**
 
-展示如何使用msOpProf工具采集catlass算子的性能数据。
+展示如何使用msOpProf工具采集CATLASS算子的性能数据。
 
 **前期准备**
 
-- 单击[catlass社区](https://gitcode.com/cann/catlass)获取样例工程。
+- 单击[CATLASS社区](https://gitcode.com/cann/catlass)获取样例工程。
 
     ```shell
     git clone https://gitcode.com/cann/catlass.git -b v1.5.0
@@ -212,7 +212,7 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
 
 **操作步骤**
 
-1. 按照[catlass快速入门](https://gitcode.com/cann/catlass/blob/master/docs/zh/1_Practice/01_quick_start.md)的示例，准备环境并编译算子上板可执行文件，以basic_matmul样例为例。
+1. 按照[CATLASS快速入门](https://gitcode.com/cann/catlass/blob/master/docs/zh/1_Practice/01_quick_start.md)的示例，准备环境并编译算子上板可执行文件，以basic_matmul样例为例。
 
     ```shell
     bash scripts/build.sh 00_basic_matmul
@@ -257,19 +257,19 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
 
 **前期准备**
 
-- 单击[catlass dsl快速入门](https://gitcode.com/cann/catlass/blob/master/python/tla_dsl/docs/zh/quick_start.md)，完成环境配置与源码构建。
+- 单击[CATLASS DSL快速入门](https://gitcode.com/cann/catlass/blob/master/python/tla_dsl/docs/zh/quick_start.md)，完成环境配置与源码构建。
 
-- 自备catlass dsl算子实现文件。若用户尚未准备catlass dsl算子，可参考操作步骤中的示例。
+- 自备CATLASS DSL算子实现文件。若用户尚未准备CATLASS DSL算子，可参考操作步骤中的示例。
 
 - 分别参考msopprof模式用户指南的“[使用前准备](../user_guide/msopprof_user_guide.md#使用前准备)”和msopprof simulator模式用户指南的“[使用前准备](../user_guide/msopprof_simulator_user_guide.md#使用前准备)”完成相关环境变量配置，为采集算子上板和仿真调优数据做准备。
 
 > [!NOTE]
 >
-> CATLASS DSL支持范围与Triton支持范围一致，目前仅支持Ascend 950PR&950DT系列产品，不支持-g、代码热点图功能以及代码行映射能力。
+> CATLASS DSL支持范围与Triton支持范围一致，目前仅支持Ascend 950PR&950DT系列产品。
 
 **操作步骤**
 
-1. 准备基础的catlass dsl算子样例catlass_dsl_matmul.py。
+1. 准备基础的CATLASS DSL算子样例catlass_dsl_matmul.py。
 
     ```python
     # catlass_dsl_matmul.py
