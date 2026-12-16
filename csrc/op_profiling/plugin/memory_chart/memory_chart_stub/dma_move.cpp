@@ -45,6 +45,46 @@ MSOPPROF_REPORT(copy_ubuf_to_gm_byte, __gm__ void *dst, __ubuf__ void *src, uint
                                                 PadMode::PAD_NONE, static_cast<ByteMode>(byteMode));
 }
 
+MSOPPROF_REPORT(gather_out_to_ub_u8, __ubuf__ void *dst, __gm__ void *src, uint64_t xm, uint64_t xt)
+{
+    RecordGatherEvent({EXTRA_PARAMS, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src)}, xm, xt);
+}
+
+MSOPPROF_REPORT(gather_out_to_ub_u16, __ubuf__ void *dst, __gm__ void *src, uint64_t xm, uint64_t xt)
+{
+    RecordGatherEvent({EXTRA_PARAMS, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src)}, xm, xt);
+}
+
+MSOPPROF_REPORT(gather_out_to_ub_u32, __ubuf__ void *dst, __gm__ void *src, uint64_t xm, uint64_t xt)
+{
+    RecordGatherEvent({EXTRA_PARAMS, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src)}, xm, xt);
+}
+
+MSOPPROF_REPORT(gather_out_to_ub_u64, __ubuf__ void *dst, __gm__ void *src, uint64_t xm, uint64_t xt)
+{
+    RecordGatherEvent({EXTRA_PARAMS, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src)}, xm, xt);
+}
+
+MSOPPROF_REPORT(scatter_ub_to_out_u8, __gm__ void *dst, __ubuf__ void *src, uint64_t xm, uint64_t xt)
+{
+    RecordScatterEvent({EXTRA_PARAMS, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src)}, xm, xt);
+}
+
+MSOPPROF_REPORT(scatter_ub_to_out_u16, __gm__ void *dst, __ubuf__ void *src, uint64_t xm, uint64_t xt)
+{
+    RecordScatterEvent({EXTRA_PARAMS, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src)}, xm, xt);
+}
+
+MSOPPROF_REPORT(scatter_ub_to_out_u32, __gm__ void *dst, __ubuf__ void *src, uint64_t xm, uint64_t xt)
+{
+    RecordScatterEvent({EXTRA_PARAMS, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src)}, xm, xt);
+}
+
+MSOPPROF_REPORT(scatter_ub_to_out_u64, __gm__ void *dst, __ubuf__ void *src, uint64_t xm, uint64_t xt)
+{
+    RecordScatterEvent({EXTRA_PARAMS, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src)}, xm, xt);
+}
+
 // #197
 // ASM: MOV_OUT_TO_L1 	[dst], [src], config, #padMode
 MSOPPROF_REPORT(copy_gm_to_cbuf, __cbuf__ void *dst, __gm__ void *src, uint64_t config, pad_t padMode)

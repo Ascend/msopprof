@@ -36,6 +36,8 @@ constexpr uint16_t SUBLOCK_NUM = 3;
 constexpr uint16_t VEC0_SUBBLOCK_INDEX = 0;
 constexpr uint16_t VEC1_SUBBLOCK_INDEX = 1;
 constexpr uint16_t CUBE_SUBBLOCK_INDEX = 2;
+constexpr uint16_t SUBLOCK_NUM_A6 = 2;
+constexpr uint16_t CUBE_SUBBLOCK_INDEX_A6 = 1;
 
 namespace Profiling {
 
@@ -979,6 +981,9 @@ TypeOperandRecord DataHandler::GetOperandRecordMap(uint16_t blockId, const strin
 void DataHandlerOf91095::Statics(std::vector<MemRecord> &memoryRecords,
     std::map<uint64_t, std::map<std::string, uint64_t>> &dataSize)
 {
+    const bool isA6 = chipType_ == Common::ChipType::ASCEND960;
+    const uint16_t subblockNum = isA6 ? SUBLOCK_NUM_A6 : SUBLOCK_NUM;
+    const uint16_t cubeSubblockIndex = isA6 ? CUBE_SUBBLOCK_INDEX_A6 : CUBE_SUBBLOCK_INDEX;
     std::map<uint16_t, std::map<std::string, uint64_t>> subblockStats;
     std::map<uint16_t, std::map<std::string, uint64_t>> aicoreStats;
 
@@ -990,9 +995,17 @@ void DataHandlerOf91095::Statics(std::vector<MemRecord> &memoryRecords,
     for (auto &memDetail : memMapDetail_) {
         uint16_t aicoreId = memDetail.blockId;
         if (memDetail.opType == Common::OpType::MIX) {
-            memDetail.apiDataTransVolumeVec0.insert(subblockStats[aicoreId * SUBLOCK_NUM + VEC0_SUBBLOCK_INDEX].begin(), subblockStats[aicoreId * SUBLOCK_NUM + VEC0_SUBBLOCK_INDEX].end());
-            memDetail.apiDataTransVolumeVec1.insert(subblockStats[aicoreId * SUBLOCK_NUM + VEC1_SUBBLOCK_INDEX].begin(), subblockStats[aicoreId * SUBLOCK_NUM + VEC1_SUBBLOCK_INDEX].end());
-            memDetail.ApiDataTransVolume_.insert(subblockStats[aicoreId * SUBLOCK_NUM + CUBE_SUBBLOCK_INDEX].begin(), subblockStats[aicoreId * SUBLOCK_NUM + CUBE_SUBBLOCK_INDEX].end());
+            memDetail.apiDataTransVolumeVec0.insert(
+                subblockStats[aicoreId * subblockNum + VEC0_SUBBLOCK_INDEX].begin(),
+                subblockStats[aicoreId * subblockNum + VEC0_SUBBLOCK_INDEX].end());
+            if (!isA6) {
+                memDetail.apiDataTransVolumeVec1.insert(
+                    subblockStats[aicoreId * subblockNum + VEC1_SUBBLOCK_INDEX].begin(),
+                    subblockStats[aicoreId * subblockNum + VEC1_SUBBLOCK_INDEX].end());
+            }
+            memDetail.ApiDataTransVolume_.insert(
+                subblockStats[aicoreId * subblockNum + cubeSubblockIndex].begin(),
+                subblockStats[aicoreId * subblockNum + cubeSubblockIndex].end());
         } else {
             memDetail.ApiDataTransVolume_.insert(aicoreStats[aicoreId].begin(), aicoreStats[aicoreId].end());
         }
@@ -1038,7 +1051,10 @@ void DataHandlerOf91095::CollectStats(const Common::MemRecord &record,
     std::map<uint16_t, std::map<std::string, uint64_t>> &aicoreStats)
 {
     uint16_t subblockId = record.blockId;
-    uint16_t aicoreId = subblockId / SUBLOCK_NUM;
+    const bool isA6 = chipType_ == Common::ChipType::ASCEND960;
+    const uint16_t subblockNum = isA6 ? SUBLOCK_NUM_A6 : SUBLOCK_NUM;
+    const uint16_t cubeSubblockIndex = isA6 ? CUBE_SUBBLOCK_INDEX_A6 : CUBE_SUBBLOCK_INDEX;
+    uint16_t aicoreId = subblockId / subblockNum;
 
     auto addStats = [&](const std::string &reqKey, const std::string &dataKey, uint64_t req, uint64_t data) {
         subblockStats[subblockId][reqKey] += req;
@@ -1061,8 +1077,9 @@ void DataHandlerOf91095::CollectStats(const Common::MemRecord &record,
             uint64_t req = CalcRequest(data, REQ_DATA_OF_A5.at(rule.transportType));
             addStats(rule.reqKey, rule.dataKey, req, data);
 
-            if (rule.needExtraUbIdMapping && subblockId % SUBLOCK_NUM == CUBE_SUBBLOCK_INDEX) {
-                uint16_t ubId = subblockId - CUBE_SUBBLOCK_INDEX + record.subBlockID;
+            if (rule.needExtraUbIdMapping && subblockId % subblockNum == cubeSubblockIndex) {
+                uint16_t ubId = subblockId - cubeSubblockIndex +
+                    (isA6 ? VEC0_SUBBLOCK_INDEX : record.subBlockID);
                 addUbIdStats(rule.reqKey, rule.dataKey, req, data, ubId);
             }
         }

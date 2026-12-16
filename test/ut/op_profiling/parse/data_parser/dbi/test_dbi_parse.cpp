@@ -292,6 +292,144 @@ TEST(DBIParser, test_parse_movalign2d_record_expect_return_true)
     ASSERT_TRUE(dbiParser.ParseMovAlignV2Record(buffer, index, 0, 0));
 }
 
+TEST(DBIParser, a6_gather_scatter_keeps_21_bit_offset_and_64_bit_byte_count)
+{
+    constexpr uint64_t burstLen = (1ULL << 21) - 1;
+    constexpr uint64_t offsetNum = (1ULL << 21) - 1;
+    constexpr uint64_t strideBits = burstLen << 21;
+    constexpr uint64_t highNeighborBits = 1ULL << 63;
+    constexpr uint64_t xt = burstLen | strideBits | (offsetNum << 42) | highNeighborBits;
+    constexpr uint64_t expectedBytes = 4398042316801ULL;
+    ASSERT_GT(expectedBytes, (uint64_t{1} << 32));
+
+    GatherRecord gather{};
+    gather.pc = 0x4000;
+    gather.src = 0x1000;
+    gather.dst = 0x2000;
+    gather.srcMemType = MemType::GM;
+    gather.dstMemType = MemType::UB;
+    gather.xt = xt;
+
+    ScatterRecord scatter{};
+    scatter.pc = 0x4010;
+    scatter.src = gather.dst;
+    scatter.dst = gather.src;
+    scatter.srcMemType = MemType::UB;
+    scatter.dstMemType = MemType::GM;
+    scatter.xt = xt;
+
+    DBIDataHeader header{};
+    header.count = 2;
+    header.blockId = 7;
+    DBIParser parser("");
+    const auto payload = SerializeRecord(RecordType::GATHER_OUT_TO_UB, gather) +
+                         SerializeRecord(RecordType::SCATTER_UB_TO_OUT, scatter);
+    ParseRecordPayload(parser, 0, header, payload);
+
+    const auto &metrics = parser.memoryChartMetrics_.at(0);
+    const auto gatherType = static_cast<size_t>(RecordType::GATHER_OUT_TO_UB);
+    const auto scatterType = static_cast<size_t>(RecordType::SCATTER_UB_TO_OUT);
+    EXPECT_EQ(metrics.typeProcessed[gatherType], 1U);
+    EXPECT_EQ(metrics.typeProcessed[scatterType], 1U);
+    EXPECT_EQ(metrics.typeFailed[gatherType], 0U);
+    EXPECT_EQ(metrics.typeFailed[scatterType], 0U);
+    EXPECT_EQ(metrics.droppedRecord, 0U);
+    ASSERT_EQ(metrics.memoryRecords.size(), 2U);
+
+    const auto &gatherRecord = metrics.memoryRecords[0];
+    EXPECT_EQ(gatherRecord.pc, gather.pc);
+    EXPECT_EQ(gatherRecord.blockId, header.blockId);
+    EXPECT_EQ(gatherRecord.src, MemType::GM);
+    EXPECT_EQ(gatherRecord.dst, MemType::UB);
+    EXPECT_EQ(gatherRecord.srcMemSize, expectedBytes);
+    EXPECT_EQ(gatherRecord.dstMemSize, 4398042316832ULL);
+    EXPECT_EQ(gatherRecord.srcAddr, 0U);
+    EXPECT_EQ(gatherRecord.dstAddr, 0U);
+
+    const auto &scatterRecord = metrics.memoryRecords[1];
+    EXPECT_EQ(scatterRecord.pc, scatter.pc);
+    EXPECT_EQ(scatterRecord.blockId, header.blockId);
+    EXPECT_EQ(scatterRecord.src, MemType::UB);
+    EXPECT_EQ(scatterRecord.dst, MemType::GM);
+    EXPECT_EQ(scatterRecord.srcMemSize, expectedBytes);
+    EXPECT_EQ(scatterRecord.dstMemSize, expectedBytes);
+    EXPECT_EQ(scatterRecord.srcAddr, 0U);
+    EXPECT_EQ(scatterRecord.dstAddr, 0U);
+}
+
+TEST(DBIParser, a6_gather_padding_counts_writes_without_stride_gaps)
+{
+    struct Case {
+        uint64_t burstLen;
+        uint64_t dstStride;
+        uint64_t offsetNum;
+        uint64_t expectedRead;
+        uint64_t expectedWrite;
+    };
+    const Case cases[] = {
+        {33, 128, 3, 99, 192},
+        {33, 33, 3, 99, 128},
+        {33, 128, 0, 0, 0},
+    };
+    for (const auto &item : cases) {
+        SCOPED_TRACE(item.dstStride);
+        GatherRecord record{};
+        record.srcMemType = MemType::GM;
+        record.dstMemType = MemType::UB;
+        record.xt = item.burstLen | (item.dstStride << 21) | (item.offsetNum << 42);
+        DBIDataHeader header{};
+        header.count = 1;
+        DBIParser parser("");
+        ParseRecordPayload(parser, 0, header, SerializeRecord(RecordType::GATHER_OUT_TO_UB, record));
+        const auto &records = parser.memoryChartMetrics_.at(0).memoryRecords;
+        ASSERT_EQ(records.size(), 1U);
+        EXPECT_EQ(records[0].srcMemSize, item.expectedRead);
+        EXPECT_EQ(records[0].dstMemSize, item.expectedWrite);
+        EXPECT_EQ(records[0].srcAddr, 0U);
+        EXPECT_EQ(records[0].dstAddr, 0U);
+    }
+}
+
+TEST(DBIParser, a6_mov_align_v2_compact_ub_handles_large_burst_count)
+{
+    MovAlignV2Record record{};
+    record.pc = 0x4000;
+    record.src = 0x1000;
+    record.dst = 0x2000;
+    record.srcMemType = MemType::GM;
+    record.dstMemType = MemType::UB;
+    record.dataType = DataType::DATA_B8;
+    record.lenBurst = 1U << 20;
+    record.nBurst = 1U << 16;
+    record.dstStride = record.lenBurst;
+    record.loop1Size = 1;
+    record.loop2Size = 1;
+
+    constexpr uint64_t expectedBytes = 68719476736ULL;
+    DBIDataHeader header{};
+    header.count = 1;
+    header.blockId = 9;
+    DBIParser parser("");
+    ParseRecordPayload(parser, 0, header, SerializeRecord(RecordType::MOV_ALIGN_V2, record));
+
+    const auto &metrics = parser.memoryChartMetrics_.at(0);
+    const auto typeIndex = static_cast<size_t>(RecordType::MOV_ALIGN_V2);
+    EXPECT_EQ(metrics.typeProcessed[typeIndex], 1U);
+    EXPECT_EQ(metrics.typeFailed[typeIndex], 0U);
+    EXPECT_EQ(metrics.droppedRecord, 0U);
+    ASSERT_EQ(metrics.memoryRecords.size(), 1U);
+
+    const auto &memRecord = metrics.memoryRecords.front();
+    EXPECT_EQ(memRecord.pc, record.pc);
+    EXPECT_EQ(memRecord.blockId, header.blockId);
+    EXPECT_EQ(memRecord.src, MemType::GM);
+    EXPECT_EQ(memRecord.dst, MemType::UB);
+    EXPECT_EQ(memRecord.srcAddr, record.src);
+    EXPECT_EQ(memRecord.dstAddr, record.dst);
+    EXPECT_EQ(memRecord.srcMemSize, expectedBytes);
+    EXPECT_EQ(memRecord.dstMemSize, expectedBytes);
+}
+
 namespace {
 void ParseDavRecord(DBIParser &dbiParser, RecordType type, const DmaMovNd2nzDavRecord &record, std::size_t key)
 {
@@ -406,6 +544,38 @@ INSTANTIATE_TEST_SUITE_P(NdDnAndC0Modes, DavRecordDispatch, testing::Values(
     DavRecordCase{0, RecordType::DMA_MOV_DN2NZ_D, true, 7, 3, 3, 14, 64, 0, 1},
     DavRecordCase{1, RecordType::DMA_MOV_ND2NZ_DAV, false, 1, 16, 1, 32, 32, 64, 1},
     DavRecordCase{1, RecordType::DMA_MOV_ND2NZ_DAV, false, 1, 24, 2, 48, 32, 64, 1}));
+
+TEST(DBIParser, test_parse_nd_dn2nz_prefetch)
+{
+    DBIParser parser("");
+    DmaMovNd2nzDavRecord record{};
+    record.srcMemType = MemType::GM;
+    record.dstMemType = MemType::L1;
+    record.dataType = DataType::DATA_B8;
+    record.ndNum = 1;
+    record.nValue = 2;
+    record.dValue = 1;
+
+    record.cachePolicy = 0x3;
+    ParseDavRecord(parser, RecordType::DMA_MOV_DN2NZ_D, record, 0);
+    const auto &dn = parser.memoryChartMetrics_[0].memoryRecords;
+    ASSERT_EQ(dn.size(), 1U);
+    EXPECT_EQ(dn[0].srcMemSize, 2U);
+    EXPECT_EQ(dn[0].dstMemSize, 0U);
+
+    record.recordId = 1;
+    record.smallC0 = true;
+    for (uint8_t policy : {0xb, 0xf}) {
+        record.cachePolicy = policy;
+        ParseDavRecord(parser, RecordType::DMA_MOV_ND2NZ_DAV, record, policy);
+        const auto &nd = parser.memoryChartMetrics_[policy].memoryRecords;
+        ASSERT_EQ(nd.size(), 2U);
+        for (const auto &row : nd) {
+            EXPECT_EQ(row.srcMemSize, 1U);
+            EXPECT_EQ(row.dstMemSize, 0U);
+        }
+    }
+}
 
 TEST(DBIParser, consumes_empty_dav_transfers_and_keeps_the_next_record)
 {

@@ -570,6 +570,51 @@ TEST(DeviceDataHandler, gm_transfer_statistics_round_requests_and_keep_blocks_se
     EXPECT_GT(handler.memMapDetail_[0].ApiDataTransVolume_[GM_TO_L0A], 1U);
 }
 
+TEST(DeviceDataHandler, a6_mix_memory_statistics_route_vector_and_cube_records_by_block)
+{
+    DataHandlerOf91095 handler(Common::ChipType::ASCEND960, DefaultDeviceInfoForA6);
+    handler.memMapDetail_.resize(2);
+    for (size_t i = 0; i < handler.memMapDetail_.size(); ++i) {
+        handler.memMapDetail_[i].blockId = static_cast<uint8_t>(i);
+        handler.memMapDetail_[i].opType = Common::OpType::MIX;
+    }
+
+    struct Transfer {
+        uint16_t blockId;
+        MemType src;
+        MemType dst;
+        uint64_t bytes;
+    };
+    const std::array<Transfer, 4> transfers{{
+        {0, MemType::UB, MemType::GM, 11}, {1, MemType::L1, MemType::UB, 22},
+        {2, MemType::UB, MemType::GM, 33}, {3, MemType::L1, MemType::UB, 44}}};
+    std::vector<MemRecord> records;
+    for (const auto &transfer : transfers) {
+        MemRecord record{};
+        record.src = transfer.src;
+        record.dst = transfer.dst;
+        record.srcMemSize = transfer.bytes;
+        record.blockId = transfer.blockId;
+        records.push_back(record);
+    }
+
+    std::map<uint64_t, std::map<std::string, uint64_t>> dataSize;
+    handler.Statics(records, dataSize);
+
+    EXPECT_EQ(handler.memMapDetail_[0].apiDataTransVolumeVec0.at(UB_TO_GM_DATA), 11U);
+    EXPECT_EQ(handler.memMapDetail_[0].ApiDataTransVolume_.at(L1_TO_UB_DATA), 22U);
+    EXPECT_EQ(handler.memMapDetail_[0].apiDataTransVolumeVec0.at(L1_TO_UB_DATA), 22U);
+    EXPECT_TRUE(handler.memMapDetail_[0].apiDataTransVolumeVec1.empty());
+    EXPECT_EQ(handler.memMapDetail_[1].apiDataTransVolumeVec0.at(UB_TO_GM_DATA), 33U);
+    EXPECT_EQ(handler.memMapDetail_[1].ApiDataTransVolume_.at(L1_TO_UB_DATA), 44U);
+    EXPECT_EQ(handler.memMapDetail_[1].apiDataTransVolumeVec0.at(L1_TO_UB_DATA), 44U);
+    EXPECT_TRUE(handler.memMapDetail_[1].apiDataTransVolumeVec1.empty());
+    EXPECT_EQ(dataSize.at(0).at(UB_TO_GM_DATA), 11U);
+    EXPECT_EQ(dataSize.at(0).at(L1_TO_UB_DATA), 22U);
+    EXPECT_EQ(dataSize.at(1).at(UB_TO_GM_DATA), 33U);
+    EXPECT_EQ(dataSize.at(1).at(L1_TO_UB_DATA), 44U);
+}
+
 namespace {
 bool MockSymbolizerBoundaryLines(SymbolizerParser *parser, std::string, std::vector<std::string>)
 {
@@ -1537,6 +1582,28 @@ TEST(DeviceTask, test_BuildEnabledDbiTypes_success_on_950_with_default_pmu) {
     DeviceTask deviceTask{"DeviceProf", opDeviceProf};
     std::vector<ProfDBIType> expected = {ProfDBIType::OPERAND_RECORD, ProfDBIType::WARP_TIMELINE};
     ASSERT_EQ(deviceTask.BuildEnabledDbiTypes(), expected);
+}
+
+TEST(DeviceTask, a6_build_enabled_dbi_types_enable_operand_record_with_pmu) {
+    GlobalMockObject::verify();
+    MOCKER(&Common::HalHelper::GetPlatformType).stubs().will(returnValue(Common::ChipType::ASCEND960));
+    ProfArgs args;
+    OpDeviceProf opDeviceProf(args);
+    DeviceTask deviceTask{"DeviceProf", opDeviceProf};
+    std::vector<ProfDBIType> expected = {ProfDBIType::OPERAND_RECORD};
+    EXPECT_EQ(deviceTask.BuildEnabledDbiTypes(), expected);
+}
+
+TEST(DeviceTask, a6_memory_detail_enables_memory_chart) {
+    GlobalMockObject::verify();
+    MOCKER(&Common::HalHelper::GetPlatformType).stubs().will(returnValue(Common::ChipType::ASCEND960));
+    ProfArgs args;
+    ASSERT_TRUE(ParseValue("MemoryDetail", args.argAicMetrics));
+    OpDeviceProf opDeviceProf(args);
+    DeviceTask deviceTask{"DeviceProf", opDeviceProf};
+    std::vector<ProfDBIType> expected = {ProfDBIType::OPERAND_RECORD, ProfDBIType::MEMORY_CHART};
+    EXPECT_EQ(deviceTask.BuildEnabledDbiTypes(), expected);
+    GlobalMockObject::verify();
 }
 
 /**

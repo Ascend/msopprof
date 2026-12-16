@@ -86,6 +86,8 @@ void DBIParser::ParseMemoryChart(std::size_t key, const std::string &msg, const 
         {RecordType::MOV_A5, &DBIParser::ParseMovA5Record},
         {RecordType::MOV_V2_A5, &DBIParser::ParseMovV2Record},
         {RecordType::DMA_MOV, &DBIParser::ParseDmaMovRecord},
+        {RecordType::GATHER_OUT_TO_UB, &DBIParser::ParseGatherRecord},
+        {RecordType::SCATTER_UB_TO_OUT, &DBIParser::ParseScatterRecord},
         {RecordType::MOV_ALIGN, &DBIParser::ParseMovAlignRecord},
         {RecordType::MOV_ALIGN_V2, &DBIParser::ParseMovAlignV2Record},
         {RecordType::DMA_MOV_ND2NZ, &DBIParser::ParseDmaMovNd2nzRecord},
@@ -340,6 +342,47 @@ bool DBIParser::ParseDmaMovRecord(const std::string &buffer, std::size_t &index,
     return true;
 }
 
+bool DBIParser::ParseGatherRecord(const std::string &buffer, std::size_t &index,
+                                 std::size_t key, uint16_t blockId)
+{
+    GatherRecord record{};
+    if (!CheckRecord(record, buffer, index, key)) {
+        return false;
+    }
+
+    auto memRecord = MakeMemRecord(record, blockId);
+    const uint64_t burstLen = record.xt & ((1ULL << 21) - 1);
+    const uint64_t dstStride = (record.xt >> 21) & ((1ULL << 21) - 1);
+    const uint64_t offsetNum = (record.xt >> 42) & ((1ULL << 21) - 1);
+    const uint64_t totalBytes = burstLen * offsetNum;
+    memRecord.srcMemSize = totalBytes;
+    if (dstStride == burstLen) {
+        /* Compact mode */
+        memRecord.dstMemSize = GetBurstLenAligned<32>(totalBytes);
+    } else {
+        memRecord.dstMemSize = offsetNum * GetBurstLenAligned<32>(burstLen);
+    }
+    Emplace(key, memRecord);
+    return true;
+}
+
+bool DBIParser::ParseScatterRecord(const std::string &buffer, std::size_t &index,
+                                  std::size_t key, uint16_t blockId)
+{
+    ScatterRecord record{};
+    if (!CheckRecord(record, buffer, index, key)) {
+        return false;
+    }
+
+    auto memRecord = MakeMemRecord(record, blockId);
+    const uint64_t burstLen = record.xt & ((1ULL << 21) - 1);
+    const uint64_t offsetNum = (record.xt >> 42) & ((1ULL << 21) - 1);
+    memRecord.srcMemSize = burstLen * offsetNum;
+    memRecord.dstMemSize = memRecord.srcMemSize;
+    Emplace(key, memRecord);
+    return true;
+}
+
 // gm_to_ubuf
 bool DBIParser::ParseMovAlignRecord(const std::string &buffer, std::size_t &index,
                                     std::size_t key, uint16_t blockId)
@@ -381,9 +424,10 @@ void MovAlignV2RecordSize(MovAlignV2Record &record, MemRecord &memRec)
         // GM to UB
         if (record.dstStride == record.lenBurst) {
             /* Compact mode */
-            memRec.srcMemSize = record.lenBurst * record.nBurst;
+            const uint64_t totalBurstBytes = static_cast<uint64_t>(record.lenBurst) * record.nBurst;
+            memRec.srcMemSize = totalBurstBytes;
             memRec.dstMemSize = GetBurstLenAligned<32>(
-                record.lenBurst * record.nBurst + record.leftPaddingNum + record.rightPaddingNum);
+                totalBurstBytes + record.leftPaddingNum + record.rightPaddingNum);
             record.nBurst = 1;
         } else {
             memRec.srcMemSize = record.lenBurst;
@@ -393,9 +437,10 @@ void MovAlignV2RecordSize(MovAlignV2Record &record, MemRecord &memRec)
         // UB to GM
         if (record.srcStride == record.lenBurst) {
             /* Compact mode */
+            const uint64_t totalBurstBytes = static_cast<uint64_t>(record.lenBurst) * record.nBurst;
             memRec.srcMemSize = GetBurstLenAligned<32>(
-                record.lenBurst * record.nBurst + record.leftPaddingNum + record.rightPaddingNum);
-            memRec.dstMemSize = record.lenBurst * record.nBurst;
+                totalBurstBytes + record.leftPaddingNum + record.rightPaddingNum);
+            memRec.dstMemSize = totalBurstBytes;
             record.nBurst = 1;
         } else {
             memRec.srcMemSize = GetBurstLenAligned<32>(record.lenBurst + record.leftPaddingNum + record.rightPaddingNum);
@@ -500,9 +545,10 @@ bool DBIParser::ParseDmaMovNdOrDn2nzDavRecord(const std::string &buffer, std::si
     const uint64_t colNum = isSrcNd ? record.dValue : record.nValue;
     const uint64_t smallC0Size = 4 * sizeOfDataType;
     const bool smallC0 = record.smallC0 != 0;
-    if (!smallC0) {
+    const bool noReturnData = record.cachePolicy == 0x3 || record.cachePolicy == 0xb || record.cachePolicy == 0xf;
+    if (!smallC0 || noReturnData) {
         const uint64_t zBlocks = GetBurstLenAligned<c0Size>(record.dValue * sizeOfDataType) / c0Size;
-        const uint64_t dstRows = zBlocks * record.nValue;
+        const uint64_t dstRows = noReturnData ? 0 : zBlocks * record.nValue;
         const uint64_t dstNStride = record.loop2DstStride * c0Size;
         const uint64_t dstZStride = record.loop3DstStride * c0Size;
         const uint64_t rows = std::max(rowNum, dstRows);

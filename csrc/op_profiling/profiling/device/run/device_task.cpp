@@ -96,8 +96,9 @@ bool DeviceTask::Run() {
 
 std::vector<ProfDBIType> DeviceTask::BuildEnabledDbiTypes() const {
     const bool isA5 = chipType_ == ChipType::ASCEND950;
+    const bool isA6 = chipType_ == ChipType::ASCEND960;
     const std::map<ProfDBIType, bool> dbiTypeMap = {
-        {ProfDBIType::OPERAND_RECORD, isA5 && metrics_.HasEnabledPmu()}, // 使能pmu时才会使用到OperandRecord桩数据
+        {ProfDBIType::OPERAND_RECORD, (isA5 || isA6) && metrics_.HasEnabledPmu()}, // 使能pmu时才会使用到OperandRecord桩数据
         {ProfDBIType::WARP_TIMELINE, isA5},
         {ProfDBIType::MEMORY_CHART, metrics_.isMemoryDetail},
         {ProfDBIType::INSTR_PROF_START, metrics_.pcSamplingEnable},

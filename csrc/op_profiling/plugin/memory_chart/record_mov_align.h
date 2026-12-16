@@ -268,7 +268,13 @@ AICORE_FUNC_HEAD void RecordMovAlignV2Event(RecordFixParams &&fixParams, uint64_
     if (dstMemType == MemType::GM) {
         // mov ub -> gm
         record.dstStride = GetUintFromConf<39, 0>(strideConfig);
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 9201
+        // A6 Xt[59] is RSW; Xt[60] remains in its original stride position.
+        record.srcStride = GetUintFromConf<58, 40>(strideConfig) |
+            (GetUintFromConf<60, 60>(strideConfig) << (60U - 40U));
+#else
         record.srcStride = GetUintFromConf<60, 40>(strideConfig);
+#endif
         record.loop1DstStride = GetUintFromConf<39, 0>(loop1Stride);
         record.loop1SrcStride = GetUintFromConf<60, 40>(loop1Stride);
         record.loop2DstStride = GetUintFromConf<39, 0>(loop2Stride);
@@ -284,6 +290,10 @@ AICORE_FUNC_HEAD void RecordMovAlignV2Event(RecordFixParams &&fixParams, uint64_
         record.leftPaddingNum = GetUintFromConf<51, 46>(config);
         record.rightPaddingNum = GetUintFromConf<57, 52>(config);
     }
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 9201
+    // OUT_TO_L1 uses Xt[63] for preallocation and [62] as reserved; retain full Xt and UB_TO_OUT RSW.
+    record.xt = strideConfig;
+#endif
     DumpRecord<MovAlignV2Record, RecordType::MOV_ALIGN_V2>(fixParams.memInfo, record);
 }
 

@@ -328,7 +328,8 @@ std::ostream &operator<<(std::ostream &os, const MovAlignV2Record &record)
               << ";" << "loop1Size:" << record.loop1Size
               << ";" << "loop2Size:" << record.loop2Size
               << ";" << "leftPaddingNum:" << static_cast<uint32_t>(record.leftPaddingNum)
-              << ";" << "rightPaddingNum:" << static_cast<uint32_t>(record.rightPaddingNum);
+              << ";" << "rightPaddingNum:" << static_cast<uint32_t>(record.rightPaddingNum)
+              << ";" << "xt:0x" << std::hex << record.xt << std::dec;
 }
 
 std::ostream &operator<<(std::ostream &os, const DmaMovRecord &record)
@@ -345,6 +346,30 @@ std::ostream &operator<<(std::ostream &os, const DmaMovRecord &record)
               << ";" << "lenBurst:" << record.lenBurst
               << ";" << "padMode:" << record.padMode
               << ";" << "byteMode:" << static_cast<uint16_t>(record.byteMode);
+}
+
+std::ostream &operator<<(std::ostream &os, const GatherRecord &record)
+{
+    return os << "GATHER_OUT_TO_UB" << ";" << "core:" << record.coreID
+              << ";" << "pc:0x" << std::hex << record.pc << std::dec
+              << ";" << "dst:(" << "type:" << record.dstMemType
+              << ";" << "base:0x" << std::hex << record.dst << std::dec
+              << ");" << "src:(" << "type:" << record.srcMemType
+              << ";" << "base:0x" << std::hex << record.src << std::dec
+              << ");" << "xm:0x" << std::hex << record.xm
+              << ";" << "xt:0x" << record.xt << std::dec;
+}
+
+std::ostream &operator<<(std::ostream &os, const ScatterRecord &record)
+{
+    return os << "SCATTER_UB_TO_OUT" << ";" << "core:" << record.coreID
+              << ";" << "pc:0x" << std::hex << record.pc << std::dec
+              << ";" << "dst:(" << "type:" << record.dstMemType
+              << ";" << "base:0x" << std::hex << record.dst << std::dec
+              << ");" << "src:(" << "type:" << record.srcMemType
+              << ";" << "base:0x" << std::hex << record.src << std::dec
+              << ");" << "xm:0x" << std::hex << record.xm
+              << ";" << "xt:0x" << record.xt << std::dec;
 }
 
 std::ostream& operator<<(std::ostream& os, const FixL0CGMRecord& record)
@@ -431,6 +456,8 @@ template void DBIHelper::PrintRecord<DmaMovNd2nzDavRecord>(const DmaMovNd2nzDavR
 template void DBIHelper::PrintRecord<MovAlignRecord>(const MovAlignRecord &) const;
 template void DBIHelper::PrintRecord<MovAlignV2Record>(const MovAlignV2Record &) const;
 template void DBIHelper::PrintRecord<DmaMovRecord>(const DmaMovRecord &) const;
+template void DBIHelper::PrintRecord<GatherRecord>(const GatherRecord &) const;
+template void DBIHelper::PrintRecord<ScatterRecord>(const ScatterRecord &) const;
 template void DBIHelper::PrintRecord<FixL0CGMRecord>(const FixL0CGMRecord &) const;
 template void DBIHelper::PrintRecord<NdDMAOut2UbRecord>(const NdDMAOut2UbRecord &) const;
 template void DBIHelper::PrintRecord<LoadStoreRecord>(const LoadStoreRecord &) const;

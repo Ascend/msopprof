@@ -96,6 +96,8 @@ enum class RecordType : uint32_t {
     ND_DMA_OUT_TO_UB,
     SIMT_LOAD_STORE,  // 合并所有SIMT Load/Store指令
     SIMT_ATOM_RED,    // 合并所有SIMT Atomic/Reduction指令
+    GATHER_OUT_TO_UB = 23,
+    SCATTER_UB_TO_OUT,
     END,
 };
 
@@ -257,6 +259,22 @@ struct DmaMovRecord : BaseRecord {
     ByteMode byteMode;
 };
 
+struct GatherRecord : BaseRecord {
+    uint64_t xm;
+    uint64_t xt;
+    uint16_t coreID;
+    MemType dstMemType;
+    MemType srcMemType;
+};
+
+struct ScatterRecord : BaseRecord {
+    uint64_t xm;
+    uint64_t xt;
+    uint16_t coreID;
+    MemType dstMemType;
+    MemType srcMemType;
+};
+
 // MOV_ALIGN： Move Align 搬运记录结构体
 struct MovAlignRecord : BaseRecord {
     uint32_t srcGap;
@@ -281,13 +299,14 @@ struct MovAlignV2Record : BaseRecord {
     uint32_t loop1Size;
     uint32_t loop2Size;
     uint32_t lenBurst;
-    uint16_t nBurst;
+    uint32_t nBurst;
     uint16_t coreID;
     MemType dstMemType;
     MemType srcMemType;
     DataType dataType;
     uint8_t leftPaddingNum;
     uint8_t rightPaddingNum;
+    uint64_t xt; // Raw Xt retains A6 instruction-specific control fields.
 };
 
 struct Load2DRecord : BaseRecord {
@@ -331,6 +350,7 @@ struct DmaMovNd2nzDavRecord : BaseRecord {
     MemType srcMemType;
     MemType dstMemType;
     DataType dataType;
+    uint8_t cachePolicy;
 };
 
 // MOV_FP

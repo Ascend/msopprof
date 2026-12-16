@@ -49,6 +49,44 @@ AICORE_FUNC_HEAD void RecordDmaMovEvent(RecordFixParams &&fixParams,
     DumpRecord<DmaMovRecord, RecordType::DMA_MOV>(fixParams.memInfo, record);
 }
 
+AICORE_FUNC_HEAD void RecordGatherEvent(RecordFixParams &&fixParams, uint64_t xm, uint64_t xt)
+{
+    uint64_t block;
+    if (!RecordPreCheck<GatherRecord>(fixParams.memInfo, block)) {
+        return;
+    }
+
+    GatherRecord record{};
+    record.dst = fixParams.dst;
+    record.src = fixParams.src;
+    record.pc = fixParams.pc;
+    record.xm = xm;
+    record.xt = xt;
+    record.coreID = static_cast<uint16_t>(block);
+    record.dstMemType = MemType::UB;
+    record.srcMemType = MemType::GM;
+    DumpRecord<GatherRecord, RecordType::GATHER_OUT_TO_UB>(fixParams.memInfo, record);
+}
+
+AICORE_FUNC_HEAD void RecordScatterEvent(RecordFixParams &&fixParams, uint64_t xm, uint64_t xt)
+{
+    uint64_t block;
+    if (!RecordPreCheck<ScatterRecord>(fixParams.memInfo, block)) {
+        return;
+    }
+
+    ScatterRecord record{};
+    record.dst = fixParams.dst;
+    record.src = fixParams.src;
+    record.pc = fixParams.pc;
+    record.xm = xm;
+    record.xt = xt;
+    record.coreID = static_cast<uint16_t>(block);
+    record.dstMemType = MemType::GM;
+    record.srcMemType = MemType::UB;
+    DumpRecord<ScatterRecord, RecordType::SCATTER_UB_TO_OUT>(fixParams.memInfo, record);
+}
+
 template<MemType srcMemType, MemType dstMemType, DataType dataType>
 AICORE_FUNC_HEAD void RecordDmaMovNd2nzEvent(RecordFixParams &&fixParams, uint64_t xm, uint64_t xt)
 {
@@ -110,6 +148,9 @@ AICORE_FUNC_HEAD void RecordDmaMovNdOrDn2nzDavEvent(RecordFixParams &&fixParams,
     record.src = fixParams.src;
     record.pc = fixParams.pc;
     record.loop1SrcStride = GetUintFromConf<43, 4>(xm);
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 9201
+    record.cachePolicy = GetUintFromConf<47, 44>(xm);
+#endif
     record.nValue = GetUintFromConf<63, 48>(xm);
     record.dValue = GetUintFromConf<20, 0>(xt);
     record.loop4SrcStride = GetUintFromConf<60, 21>(xt);

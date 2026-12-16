@@ -181,6 +181,8 @@ private:
     void ParseDmaMovWithByteMode(std::size_t key, Common::DmaMovRecord const &record,
                                  Common::MemRecord &memRec);
     bool ParseDmaMovRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
+    bool ParseGatherRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
+    bool ParseScatterRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
     bool ParseMovAlignRecord(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
     bool ParseMovAlignV2Record(const std::string &buffer, std::size_t &index, std::size_t key, uint16_t blockId);
     bool ParseDmaMovNd2nzRecord(const std::string &buffer, std::size_t &index, std::size_t key,
