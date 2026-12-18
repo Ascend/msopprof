@@ -194,6 +194,10 @@ void PrintDeviceHelp(ChipType chipType)
                   << "                                                | PCSampling | PipeTimeline | InstrTimeline |" << std::endl
                   << "      --instr-timeline-pipe <PIPE>          Specify the pipe for InstrTimeline." << std::endl;
     }
+    if (chipType == Common::ChipType::ASCEND960) {
+        std::cout << "                                                | PipeTimeline | InstrTimeline |" << std::endl
+                  << "      --instr-timeline-pipe <PIPE>          Specify the pipe for InstrTimeline." << std::endl;
+    }
     std::cout
         << "      --kernel-name <NAME>                  Specify the kernel name to profile." << std::endl
         << "                                              Not effective in config mode." << std::endl

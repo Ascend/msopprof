@@ -1043,6 +1043,22 @@ TEST(ArgChecker, test_CheckAicMetrics_device_a6_supports_core_metrics) {
     GlobalMockObject::verify();
 }
 
+TEST(ArgChecker, ascend960_timeline_can_be_combined_with_pmu_metrics) {
+    ArgChecker checker("");
+    Common::ProfArgs args;
+    args.runMode = "device";
+    std::string msg;
+    MOCKER(&Common::HalHelper::GetPlatformType).stubs().will(returnValue(Common::ChipType::ASCEND960));
+
+    ASSERT_TRUE(Common::ParseValue("PipeTimeline,Memory", args.argAicMetrics));
+    EXPECT_TRUE(checker.CheckAicMetrics(args, msg));
+    ASSERT_TRUE(Common::ParseValue("InstrTimeline,Memory", args.argAicMetrics));
+    EXPECT_TRUE(checker.CheckAicMetrics(args, msg));
+    ASSERT_TRUE(Common::ParseValue("PipeTimeline,InstrTimeline", args.argAicMetrics));
+    EXPECT_FALSE(checker.CheckAicMetrics(args, msg));
+    GlobalMockObject::verify();
+}
+
 /**
 * |  用例集  | ArgChecker
 * | 测试函数 | CheckAicMetrics

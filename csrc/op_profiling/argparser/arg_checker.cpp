@@ -73,8 +73,10 @@ const AicMetricsSupportMap DEVICE_AIC_METRICS_SUPPORT_MAP{
                                                                    ChipProductType::ASCEND910_93_SERIES,
                                                                    ChipProductType::ASCEND950_SERIES,
                                                                    ChipProductType::ASCEND960_SERIES}},
-    {std::string(Common::MsprofMetrics::PIPE_TIMELINE),           {ChipProductType::ASCEND950_SERIES}},
-    {std::string(Common::MsprofMetrics::INSTR_TIMELINE),          {ChipProductType::ASCEND950_SERIES}},
+    {std::string(Common::MsprofMetrics::PIPE_TIMELINE),           {ChipProductType::ASCEND950_SERIES,
+                                                                   ChipProductType::ASCEND960_SERIES}},
+    {std::string(Common::MsprofMetrics::INSTR_TIMELINE),          {ChipProductType::ASCEND950_SERIES,
+                                                                   ChipProductType::ASCEND960_SERIES}},
     {std::string(Common::MsprofMetrics::PCSAMPLING),              {ChipProductType::ASCEND950_SERIES,
                                                                    ChipProductType::ASCEND960_SERIES}},
 };
