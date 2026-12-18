@@ -9,10 +9,13 @@ set(CMAKE_LINKER llvm-ar)
 set(CMAKE_CXX_LINK_FLAGS "")
 set(CMAKE_CXX_FLAGS "")
 
-# warp timeline probes are SIMT-only, so only vector aicore objects are required.
+# Reuse the Vector probe for the MIX section instead of compiling a generic target.
 set(CCE_AICORE_ARCH_LIST
     "dav-c310-vec"
+    "dav-920r1-vec"
 )
+set(MIX_AICORE_ARCH "dav-920r1")
+set(MIX_PROBE_ARCH "dav-920r1-vec")
 
 message(STATUS "msopprof dynamic warp timeline probes built for: ${CCE_AICORE_ARCH_LIST}")
 
@@ -87,6 +90,15 @@ foreach(CCE_AICORE_ARCH ${CCE_AICORE_ARCH_LIST})
 
     set(LAST_AICORE_ARCH ${CCE_AICORE_ARCH})
 endforeach()
+
+set(MIX_PROBE_OBJECT msopprof_warptimeline_probe_object_${MIX_PROBE_ARCH}_merged.o)
+set(LAST_OBJECT dynamic_bind_warptimeline_${MIX_PROBE_ARCH}.o)
+set(NEXT_OBJECT dynamic_bind_warptimeline_${MIX_AICORE_ARCH}.o)
+insert_section_to_object(
+    ${LAST_OBJECT} ${NEXT_OBJECT}
+    .${MIX_AICORE_ARCH} ${MIX_PROBE_OBJECT}
+)
+set(LAST_AICORE_ARCH ${MIX_AICORE_ARCH})
 
 add_custom_command(
     OUTPUT libprofplugin_warptimeline.so

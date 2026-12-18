@@ -1590,7 +1590,7 @@ TEST(DeviceTask, a6_build_enabled_dbi_types_enable_operand_record_with_pmu) {
     ProfArgs args;
     OpDeviceProf opDeviceProf(args);
     DeviceTask deviceTask{"DeviceProf", opDeviceProf};
-    std::vector<ProfDBIType> expected = {ProfDBIType::OPERAND_RECORD};
+    std::vector<ProfDBIType> expected = {ProfDBIType::OPERAND_RECORD, ProfDBIType::WARP_TIMELINE};
     EXPECT_EQ(deviceTask.BuildEnabledDbiTypes(), expected);
 }
 
@@ -1601,7 +1601,8 @@ TEST(DeviceTask, a6_memory_detail_enables_memory_chart) {
     ASSERT_TRUE(ParseValue("MemoryDetail", args.argAicMetrics));
     OpDeviceProf opDeviceProf(args);
     DeviceTask deviceTask{"DeviceProf", opDeviceProf};
-    std::vector<ProfDBIType> expected = {ProfDBIType::OPERAND_RECORD, ProfDBIType::MEMORY_CHART};
+    std::vector<ProfDBIType> expected = {ProfDBIType::OPERAND_RECORD, ProfDBIType::MEMORY_CHART,
+        ProfDBIType::WARP_TIMELINE};
     EXPECT_EQ(deviceTask.BuildEnabledDbiTypes(), expected);
     GlobalMockObject::verify();
 }

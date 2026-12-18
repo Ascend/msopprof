@@ -1191,6 +1191,40 @@ TEST(WarpTimelineVisualize, timeline_to_json_reports_unexpected_cube_warp_record
 }
 
 /**
+ * |  用例集  | WarpTimelineVisualize
+ * | 测试函数 | WarpTimelineVisualize::TimelineToJson
+ * |  用例名  | timeline_to_json_maps_a6_cube_core_type
+ * | 用例描述 | 测试A6将coreType 1识别为Cube小核
+ */
+TEST(WarpTimelineVisualize, timeline_to_json_maps_a6_cube_core_type) {
+    GlobalMockObject::verify();
+    const std::string testDir = "test/ut/resources/op_profiling/warp_timeline_visualize_a6";
+    std::experimental::filesystem::remove_all(testDir);
+    const std::string outputPath = JoinPath({testDir, "device0/add/0"});
+    constexpr uint32_t a6CubeCoreType = 1U;
+    WriteWarpTimelineBin(outputPath, {}, 0, TEST_CORE_TYPE_VEC0);
+    WriteWarpTimelineBin(outputPath, {}, 0, a6CubeCoreType, true);
+    WriteWarpTimelineBin(outputPath, {{300, 360}}, 35, TEST_CORE_TYPE_VEC0, true);
+    WriteWarpTimelineBin(outputPath, {{300, 360}}, 0, a6CubeCoreType, true);
+    WarpTimelineVisualize warpTimelineVisualize;
+    ScopedAicoreFreqMock freqMock;
+    ASSERT_TRUE(warpTimelineVisualize.TimelineToJson(outputPath, 0.0, "Ascend960DT_966B8"));
+
+    nlohmann::json traceJson = warpTimelineVisualize.GetTimelineJson();
+    const auto &events = traceJson["traceEvents"];
+    ASSERT_EQ(events.size(), 4);
+    EXPECT_EQ(events[0]["pid"], "warp.core35.veccore0");
+    EXPECT_EQ(events[0]["args"]["block_id"], 1);
+    EXPECT_DOUBLE_EQ(events[0]["dur"].get<double>(), 0.06);
+    EXPECT_EQ(events[1]["pid"], "warp.core0.cubecore0");
+    EXPECT_EQ(events[1]["args"]["block_id"], 1);
+    EXPECT_EQ(events[1]["args"]["core_type"], a6CubeCoreType);
+
+    std::experimental::filesystem::remove_all(testDir);
+    GlobalMockObject::verify();
+}
+
+/**
  * |  用例集  | DataVisualize
  * | 测试函数 | DataVisualize::MergeTraceJson
  * |  用例名  | merge_trace_json_appends_warp_events_without_overwriting_metadata

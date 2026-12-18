@@ -23,6 +23,7 @@
 #include <vector>
 #include "securec.h"
 #include "common/hal_helper.h"
+#include "profiling/device/data_parse/metric_data_handler.h"
 #include "common/visualize.h"
 #include "filesystem.h"
 
@@ -31,15 +32,6 @@ using namespace Utility;
 
 namespace Visualize {
 namespace {
-// 小核类型
-constexpr uint32_t CORE_TYPE_VEC0 = 0U;
-constexpr uint32_t CORE_TYPE_VEC1 = 1U;
-constexpr uint32_t CORE_TYPE_CUBE0 = 2U;
-constexpr uint32_t VECTOR_CORE_TYPE_COUNT = CORE_TYPE_CUBE0;
-constexpr int64_t DEFAULT_AICORE_FREQ = 1650; // MHz
-
-bool IsVectorCore(uint32_t coreType) { return coreType < VECTOR_CORE_TYPE_COUNT; }
-
 void NormalizeTraceEventStart(std::vector<nlohmann::json> &traceEvents, double alignStartTs) {
     if (traceEvents.empty()) {
         return;
@@ -84,22 +76,15 @@ void AppendWarpSortMetadata(std::vector<nlohmann::json> &traceEvents) {
     }
 }
 
-std::string GetWarpTimelinePid(uint32_t coreId, uint32_t coreType)
+std::string GetWarpTimelinePid(uint32_t coreId, uint32_t coreType, uint32_t cubeCoreType)
 {
     std::string subCoreName;
-    switch (coreType) {
-        case CORE_TYPE_VEC0:
-            subCoreName = "veccore0";
-            break;
-        case CORE_TYPE_VEC1:
-            subCoreName = "veccore1";
-            break;
-        case CORE_TYPE_CUBE0:
-            subCoreName = "cubecore0";
-            break;
-        default:
-            subCoreName = "unknowncore" + std::to_string(coreType);
-            break;
+    if (coreType < cubeCoreType) {
+        subCoreName = "veccore" + std::to_string(coreType);
+    } else if (coreType == cubeCoreType) {
+        subCoreName = "cubecore0";
+    } else {
+        subCoreName = "unknowncore" + std::to_string(coreType);
     }
     return "warp.core" + std::to_string(coreId) + "." + subCoreName;
 }
@@ -115,7 +100,7 @@ bool WarpTimelineVisualize::LoadRecords(const std::string &outputPath, std::vect
     return ReadBinFileByMultiStruct(binPath, GetFileSize(binPath), sizeof(BlockWarpRecords), binData);
 }
 
-void WarpTimelineVisualize::AppendBlockEvents(const char *blockData, uint32_t blockId, int64_t aicoreFreq,
+void WarpTimelineVisualize::AppendBlockEvents(const char *blockData, uint32_t blockId, const WarpConfig &config,
                                               std::vector<nlohmann::json> &traceEvents) const
 {
     WarpHeader header{};
@@ -125,11 +110,12 @@ void WarpTimelineVisualize::AppendBlockEvents(const char *blockData, uint32_t bl
     if (header.magicWords != DBI_RECORD_MAGIC_WORDS) {
         return;
     }
-    if (!IsVectorCore(header.coreType)) {
+    if (header.coreType >= config.cubeCoreType) {
         LogDebug("Unexpected warp timeline record on non-vector core. blockId:%u coreId:%u coreType:%u", blockId,
             header.coreId, header.coreType);
     }
 
+    const std::string pid = GetWarpTimelinePid(header.coreId, header.coreType, config.cubeCoreType);
     uint32_t warpCount = std::min(header.warpCount, WARP_NUM_PER_BLOCK);
     auto records = reinterpret_cast<const WarpRecord*>(blockData + sizeof(WarpHeader));
     for (uint32_t warpId = 0; warpId < warpCount; ++warpId) {
@@ -141,10 +127,10 @@ void WarpTimelineVisualize::AppendBlockEvents(const char *blockData, uint32_t bl
         event["name"] = "Warp_" + std::to_string(warpId);
         event["cname"] = std::string(Utility::VISUALIZE_COLOR_NAME::BLUE);
         event["ph"] = "X";
-        event["pid"] = GetWarpTimelinePid(header.coreId, header.coreType);
+        event["pid"] = pid;
         event["tid"] = "Warp " + std::to_string(warpId);
-        event["ts"] = static_cast<double>(record.startTime) / static_cast<double>(aicoreFreq);
-        event["dur"] = static_cast<double>(record.endTime - record.startTime) / static_cast<double>(aicoreFreq);
+        event["ts"] = static_cast<double>(record.startTime) / static_cast<double>(config.aicoreFreq);
+        event["dur"] = static_cast<double>(record.endTime - record.startTime) / static_cast<double>(config.aicoreFreq);
         event["args"]["block_id"] = blockId;
         event["args"]["core_id"] = header.coreId;
         event["args"]["core_type"] = header.coreType;
@@ -153,7 +139,11 @@ void WarpTimelineVisualize::AppendBlockEvents(const char *blockData, uint32_t bl
     }
 }
 
-bool WarpTimelineVisualize::TimelineToJson(const std::string &outputPath, double alignStartTs) {
+bool WarpTimelineVisualize::TimelineToJson(const std::string &outputPath, double alignStartTs,
+                                           const std::string &socVersion) {
+    constexpr WarpConfig configA5{1U, 2U, Profiling::DefaultDeviceInfoForA5.aicoreFreq};
+    constexpr WarpConfig configA6{2U, 1U, Profiling::DefaultDeviceInfoForA6.aicoreFreq};
+    auto config = GetProductSeriesType(socVersion) == ChipProductType::ASCEND960_SERIES ? configA6 : configA5;
     timelineJson_ = nlohmann::json::object();
 
     std::vector<char> binData;
@@ -162,15 +152,17 @@ bool WarpTimelineVisualize::TimelineToJson(const std::string &outputPath, double
     }
 
     int64_t aicoreFreq = 0;
-    if (!Common::HalHelper::Instance().GetAicoreFreq(aicoreFreq)) {
+    if (Common::HalHelper::Instance().GetAicoreFreq(aicoreFreq)) {
+        config.aicoreFreq = aicoreFreq;
+    } else {
         LogWarn("Get aicore frequency failed. Use default value instead.");
-        aicoreFreq = DEFAULT_AICORE_FREQ;
     }
 
     size_t blockSize = sizeof(BlockWarpRecords);
     std::vector<nlohmann::json> traceEvents;
     for (size_t offset = 0, blockId = 0; offset + blockSize <= binData.size(); offset += blockSize, ++blockId) {
-        AppendBlockEvents(binData.data() + offset, static_cast<uint32_t>(blockId), aicoreFreq, traceEvents);
+        AppendBlockEvents(binData.data() + offset, static_cast<uint32_t>(blockId / config.slotsPerBlock),
+                          config, traceEvents);
     }
     if (traceEvents.empty()) {
         LogDebug("No valid warp timeline records found.");

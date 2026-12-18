@@ -294,7 +294,7 @@ AICORE_FUNC_HEAD bool TryGetThreadId(uint64_t &threadId)
 
 AICORE_FUNC_HEAD uint64_t GetWarpTimelineClock() {
 #if defined(__CCE_IS_AICORE__) && __CCE_IS_AICORE__ == 1
-#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510) && defined(__DAV_VEC__)
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510 || __NPU_ARCH__ == 9201) && defined(__DAV_VEC__)
     return static_cast<uint64_t>(__cce_simt_get_CLOCK64());
 #endif
 #endif
@@ -303,7 +303,7 @@ AICORE_FUNC_HEAD uint64_t GetWarpTimelineClock() {
 
 AICORE_FUNC_HEAD uint32_t GetLaneId() {
 #if defined(__CCE_IS_AICORE__) && __CCE_IS_AICORE__ == 1
-#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510) && defined(__DAV_VEC__)
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510 || __NPU_ARCH__ == 9201) && defined(__DAV_VEC__)
     return static_cast<uint32_t>(__cce_simt_get_laneID());
 #endif
 #endif
@@ -319,7 +319,7 @@ AICORE_FUNC_HEAD bool GetWarpBasicInfo(
     uint64_t threadId = 0;
     constexpr uint32_t warpThreadNum = 32U;
 #if defined(__CCE_IS_AICORE__) && __CCE_IS_AICORE__ == 1
-#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510) && defined(__DAV_VEC__)
+#if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3101 || __NPU_ARCH__ == 3510 || __NPU_ARCH__ == 9201) && defined(__DAV_VEC__)
     if (!TryGetBlockIdx(blockIdx) || !TryGetThreadId(threadId)) {
         return false;
     }
@@ -330,9 +330,13 @@ AICORE_FUNC_HEAD bool GetWarpBasicInfo(
     return false;
 #endif
     warpId = static_cast<uint32_t>(threadId / warpThreadNum);
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 9201 && defined(SIMT_MODE)
+    coreId = static_cast<uint32_t>(__cce_simt_get_COREID());
+#else
     coreId = static_cast<uint32_t>(blockIdx / MIX_SUB_BLOCKDIM);
+#endif
     coreType = static_cast<uint32_t>(blockIdx % MIX_SUB_BLOCKDIM);
-    return blockIdx < MAX_BLOCK && warpId < WARP_NUM_PER_BLOCK;
+    return blockIdx < GetPluginMaxBlockCount() && warpId < WARP_NUM_PER_BLOCK;
 }
 
 AICORE_FUNC_HEAD void Flush(__gm__ uint8_t *gm)

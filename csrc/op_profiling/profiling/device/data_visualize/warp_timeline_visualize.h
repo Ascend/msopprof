@@ -26,13 +26,21 @@
 namespace Visualize {
 class WarpTimelineVisualize {
 public:
-    bool TimelineToJson(const std::string &outputPath, double alignStartTs = 0.0);
+    bool TimelineToJson(const std::string &outputPath, double alignStartTs = 0.0,
+                        const std::string &socVersion = "");
     nlohmann::json GetTimelineJson() const { return timelineJson_; }
 
 private:
+    struct WarpConfig {
+        uint32_t slotsPerBlock;
+        uint32_t cubeCoreType;
+        int64_t aicoreFreq;
+    };
+
     bool LoadRecords(const std::string &outputPath, std::vector<char> &binData) const;
     void AppendBlockEvents(
-        const char *blockData, uint32_t blockId, int64_t aicoreFreq, std::vector<nlohmann::json> &traceEvents) const;
+        const char *blockData, uint32_t blockId, const WarpConfig &config,
+        std::vector<nlohmann::json> &traceEvents) const;
     nlohmann::json timelineJson_;
 };
 }

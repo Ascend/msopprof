@@ -128,7 +128,7 @@ void DataVisualize::GenerateTimeline(const std::string &outputPath, const Common
     nlohmann::json traceJson = mergeTimelineData_.timelineJson;
     // warp timeline 要放在最后插入，会取 traceJson 中的最小时间戳作为对齐时间戳
     WarpTimelineVisualize warpTimelineVisualize;
-    if (warpTimelineVisualize.TimelineToJson(outputPath, GetTraceMinTs(traceJson))) {
+    if (warpTimelineVisualize.TimelineToJson(outputPath, GetTraceMinTs(traceJson), opBasicInfo_->GetSoc())) {
         MergeTraceJson(traceJson, warpTimelineVisualize.GetTimelineJson());
     }
     if (HasTraceEvents(traceJson)) {
