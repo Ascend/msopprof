@@ -1603,3 +1603,165 @@ TEST(CachelineHeatMap, to_json_with_two_hits_and_one_miss_expect_matching_cachel
     EXPECT_EQ(json["Cacheline Records"][0]["Miss"]["Value"][0], 1);
     RemoveAll(root);
 }
+
+
+TEST(AicoreTimelineBoundary, a5_a6_preserve_old_and_packed_formats_on_unambiguous_inputs)
+{
+    for (const auto *soc : {"Ascend950DT_9571", "Ascend960DT_966B8", "Ascend960PR_963A1"}) {
+        const bool a6 = std::string(soc).find("Ascend960") == 0;
+        std::unique_ptr<DataHandler> handler = MakeUnique<DataHandler>();
+        auto info = MakeShared<OpBasicInfo>(handler);
+        auto pmu = MakeShared<BasicPmu>(handler);
+        info->soc_ = soc;
+        AicoreTimelineParser parser(0, info, pmu);
+        parser.chipSeries_ = parser.GetChipTypeSeries();
+        for (const bool cube : {false, true}) {
+            parser.aicBlocKNum_ = cube ? 2 : 0;
+            parser.aivBlockNum_ = cube ? 0 : 2;
+            for (const bool packed : {false, true}) {
+                const uint32_t physical = cube ? 1 : (a6 ? 35 : 18);
+                const uint32_t id = packed ? physical << 16U : (cube ? CUBE_BLOCK_START_INDEX : 0);
+                std::vector<MsprofAicTimeStampInfo> input = {
+                    {3000, id, TIME_STAMP_START, 4}, {4000, id + 1, TIME_STAMP_START, 8}};
+                std::vector<MsprofAicTimeStampInfoUpdate> output;
+                parser.GetTimeStampType(input, output);
+                ASSERT_EQ(output.size(), 2U);
+                for (uint32_t i = 0; i < output.size(); ++i) {
+                    EXPECT_EQ(output[i].blockId, i);
+                    EXPECT_EQ(output[i].type, cube ? AIC_BLOCK : AIV_BLOCK);
+                }
+            }
+        }
+    }
+}
+
+TEST(AicoreTimelineBoundary, a5_a6_shared_file_pipeline_keeps_vector_counts_and_both_formats)
+{
+    GlobalMockObject::verify();
+    CustomInputConfig::Instance().Reset();
+    const std::string root = "test/ut/resources/shared_a5_a6_timeline";
+    ASSERT_TRUE(MkdirRecusively(root + "/dump"));
+    for (const auto *soc : {"Ascend950DT_9571", "Ascend960DT_966B8", "Ascend960PR_963A1"}) {
+        const bool a6 = std::string(soc).find("Ascend960") == 0;
+        for (const auto &type : {OpType::CUBE, OpType::VECTOR, OpType::MIX}) {
+            for (const bool packed : {false, true}) {
+                SCOPED_TRACE(std::string(soc) + "/" + type + (packed ? "/packed" : "/old"));
+                std::unique_ptr<DataHandler> handler = MakeUnique<DataHandlerOf91095>(
+                    a6 ? ChipType::ASCEND960 : ChipType::ASCEND950,
+                    a6 ? DefaultDeviceInfoForA6 : DefaultDeviceInfoForA5);
+                handler->soc_ = soc;
+                auto david = static_cast<DataHandlerOf91095 *>(handler.get());
+                david->isAic_ = type != OpType::VECTOR;
+                david->isAiv_ = type != OpType::CUBE;
+                std::vector<MsprofAicTimeStampInfo> stamps;
+                std::vector<std::string> expectedTracks;
+                auto append = [&](bool cube, uint16_t subcore) {
+                    const std::string name = (cube ? "cube" : "vector") + std::to_string(subcore);
+                    const uint16_t logical = type == OpType::CUBE ? 1 : subcore;
+                    SplitBlockPmuData row{{}, cube ? OpType::CUBE : OpType::VECTOR,
+                        100, static_cast<uint16_t>(type == OpType::MIX ? 0 : logical), name, 0, 2000, 5000};
+                    handler->MergeTotalPmuData(row);
+                    const uint32_t physical = cube ? 0 : (a6 ? 35 : 18) + subcore;
+                    const uint32_t block = packed ? (physical << 16U) | logical :
+                        (cube ? CUBE_BLOCK_START_INDEX + logical : logical);
+                    stamps.push_back({3000, block, TIME_STAMP_START + 1, 4});
+                    stamps.push_back({4000, block, TIME_STAMP_START + 1, 8});
+                    stamps.push_back({1500, block, TIME_STAMP_START + 2, 4});
+                    stamps.push_back({1600, block, TIME_STAMP_START + 2, 8});
+                    expectedTracks.push_back("core" + std::to_string(type == OpType::MIX ? 0 : logical) +
+                        "." + std::string(cube ? "cubecore" : "veccore") +
+                        std::to_string(type == OpType::VECTOR ? 0 : subcore));
+                };
+                if (david->isAic_) { append(true, 0); }
+                if (david->isAiv_) {
+                    for (uint16_t i = 0; i < (a6 ? 1 : 2); ++i) { append(false, i); }
+                }
+                auto info = MakeShared<OpBasicInfo>(handler);
+                auto pmu = MakeShared<BasicPmu>(handler);
+                AicoreTimelineParser parser(1000, info, pmu);
+                parser.aicpuFreq_ = 1000000;
+                WriteBinaryFile(root + "/dump/aic_timestamp.bin",
+                    reinterpret_cast<const char *>(stamps.data()), stamps.size() * sizeof(stamps[0]));
+                ASSERT_TRUE(parser.TimelineToJson(root));
+                const auto trace = parser.GetTimelineJson();
+                std::map<std::string, std::pair<float, float>> intervals;
+                for (const auto &event : trace.at("traceEvents")) {
+                    EXPECT_NE(event.at("name"), std::to_string(TIME_STAMP_START + 2));
+                    if (event.at("name") == std::to_string(TIME_STAMP_START + 1)) {
+                        intervals[event.at("tid").get<std::string>()] = {
+                            event.at("ts").get<float>(), event.at("dur").get<float>()};
+                    }
+                }
+                ASSERT_EQ(intervals.size(), expectedTracks.size());
+                for (const auto &track : expectedTracks) {
+                    EXPECT_EQ(intervals.at(track), std::make_pair(2.0F, 1.0F));
+                }
+                EXPECT_EQ(trace.at("profilingType"), "op");
+                EXPECT_EQ(trace.at("schemaVersion"), 1);
+            }
+        }
+    }
+    RemoveAll(root);
+    CustomInputConfig::Instance().Reset();
+    GlobalMockObject::verify();
+}
+
+TEST(AicoreTimelineBoundary, shared_pmu_windows_keep_existing_overall_baseline_and_time_option)
+{
+    for (const auto *soc : {"Ascend950DT_9571", "Ascend960DT_966B8"}) {
+        for (const bool detail : {false, true}) {
+            for (const bool validDuration : {false, true}) {
+                std::unique_ptr<DataHandler> handler = MakeUnique<DataHandler>();
+                auto info = MakeShared<OpBasicInfo>(handler);
+                auto pmu = MakeShared<BasicPmu>(handler);
+                info->soc_ = soc;
+                info->opType_ = OpType::CUBE;
+                info->duration_ = validDuration ? 5.0F : 0.0F;
+                BlockProfBinData row{};
+                row.blockType = OpType::CUBE;
+                row.systemTime = {500, 1500};
+                pmu->totalPmuData_[{0, "cube0"}] = row;
+                AicoreTimelineParser parser(validDuration ? 1000 : UINT64_MAX, info, pmu);
+                parser.aicpuFreq_ = 1000000;
+                EXPECT_EQ(parser.GetMinCycle(), 500U);
+                parser.ProcessAicoreBlockDur(detail);
+                parser.AddAicoreDuration(parser.GetMinCycle());
+                const auto events = parser.GetTimelineJson();
+                size_t markers = 0;
+                for (const auto &event : events) {
+                    if (event.at("ph") != "X") { continue; }
+                    if (event.at("name") == "AI_CORE") {
+                        EXPECT_FLOAT_EQ(event.at("ts").get<float>(), 0.0F);
+                        EXPECT_FLOAT_EQ(event.at("dur").get<float>(), validDuration ? 5.0F : 0.0F);
+                    } else {
+                        ++markers;
+                        EXPECT_FLOAT_EQ(event.at("dur").get<float>(), detail ? 1.0F : 0.0F);
+                    }
+                }
+                EXPECT_EQ(markers, detail ? 1U : 2U);
+            }
+        }
+    }
+}
+
+TEST(AicoreTimelineBoundary, shared_missing_timestamps_fail_without_product_specific_admission)
+{
+    const std::string root = "test/ut/resources/shared_timeline_missing";
+    RemoveAll(root);
+    for (const auto *soc : {"Ascend950DT_9571", "Ascend960DT_966B8"}) {
+        std::unique_ptr<DataHandler> handler = MakeUnique<DataHandler>();
+        auto info = MakeShared<OpBasicInfo>(handler);
+        auto pmu = MakeShared<BasicPmu>(handler);
+        info->soc_ = soc;
+        AicoreTimelineParser parser(1000, info, pmu);
+        parser.outputPath_ = root;
+        std::vector<MsprofAicTimeStampInfoUpdate> output;
+        EXPECT_FALSE(parser.GetAicoreTimeStamps(output));
+        ASSERT_TRUE(MkdirRecusively(root + "/dump"));
+        const MsprofAicTimeStampInfo stamp{500, 0, TIME_STAMP_START + 1, 4};
+        WriteBinaryFile(root + "/dump/aic_timestamp.bin", reinterpret_cast<const char *>(&stamp), sizeof(stamp));
+        EXPECT_FALSE(parser.GetAicoreTimeStamps(output));
+        EXPECT_TRUE(output.empty());
+        RemoveAll(root);
+    }
+}

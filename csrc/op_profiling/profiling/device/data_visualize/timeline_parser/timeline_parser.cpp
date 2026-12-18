@@ -42,7 +42,8 @@ int64_t TimelineParser::GetTaskSchedulerFreq() {
     int64_t freq = 0;
     if (!Common::HalHelper::Instance().GetTaskSchedulerFreq(freq)) {
         LogWarn("Get task scheduler frequency failed. Use default value instead");
-        return FREQ;
+        return chipType_ == ChipProductType::ASCEND960_SERIES ?
+            Profiling::DefaultDeviceInfoForA6.taskSchedulerFreq : FREQ;
     }
     return freq;
 }

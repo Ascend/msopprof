@@ -125,6 +125,9 @@ bool AicoreTimelineParser::GetAicoreTimeStamps(std::vector<MsprofAicTimeStampInf
         return false;
     }
     GetTimeStampType(infos, aicoreTimeStamps);
+    if (aicoreTimeStamps.empty()) {
+        return false;
+    }
     GenPc2Code(aicoreTimeStamps);
     return true;
 }
