@@ -6,7 +6,7 @@
 
 This section demonstrates how to use msOpProf to collect profile data of Ascend C operators invoked through the kernel launch method, using the kernel call operator `<<<>>>` as an example.
 
-For more details on kernel launch scenarios, refer to [Direct Kernel Invocation Based on a Sample Project](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/en/guide/programming_guide/appendix/completing_kernel_launch_based_on_sample_project.md) in the *Ascend C Operator Development Guide*.
+For more details on kernel launch scenarios, refer to [Direct Kernel Invocation Based on a Sample Project](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/guide/programming_guide/appendix/kernel_direct_call_from_sample.md) in the Ascend C Operator Development Guide.
 
 **Prerequisites**
 
@@ -31,7 +31,7 @@ For more details on kernel launch scenarios, refer to [Direct Kernel Invocation 
     >
     > The executable file name (`add`) in this example is for illustration only. Use the actual file name based on the compilation script in your current project.
 
-2. Run the following command to collect on-board profile data and detailed tuning data using msOpProf. You can also refer to the [msOpProf mode commands](https://gitcode.com/Ascend/msopprof/blob/master/docs/en/user_guide/msopprof_user_guide.md#command-reference) for other command options.
+2. Run the following command to collect on-board profile data and detailed tuning data using msOpProf. You can also refer to the [msOpProf mode commands](./msopprof_user_guide.md#command-reference) for other command options.
 
     ```shell
     msopprof add
@@ -70,7 +70,7 @@ For more details on kernel launch scenarios, refer to [Direct Kernel Invocation 
     [INFO] Profiling running finished. All task success.
     ```
 
-6. To view the on-board and simulation profile data, import the collected `visualize_data.bin` file into MindStudio Insight. For detailed import instructions, refer to [Importing Data](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/basic_operations.md#importing-data) in the *MindStudio Insight User Guide*.<a id="import-data"></a>
+6. To view the on-board and simulation profile data, import the collected `visualize_data.bin` file into MindStudio Insight. For detailed import instructions, refer to [Importing Data](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/basic_operations.md#importing-data) in the MindStudio Insight User Guide.<a id="import-data"></a>
 
     > [!NOTE]
     >
@@ -82,7 +82,7 @@ For more details on kernel launch scenarios, refer to [Direct Kernel Invocation 
 
 This section demonstrates how to use msOpProf to collect profile data of a single operator invoked through an API call, using a custom operator project and an ACLNN single operator API call as examples.
 
-For more details on single operator API call scenarios, refer to the **Engineering Operator Development** > [Single Operator API Call](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/en/guide/programming_guide/advanced_programming/aclnn_operator_development/single_operator_api_call.md) in the *Ascend C Operator Development Guide*.
+For more details on single operator API call scenarios, refer to **Engineering Operator Development** > [Single Operator API Call](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/guide/programming_guide/advanced_programming/aclnn_operator_development/invocation/single_operator_api_call.md) in the Ascend C Operator Development Guide.
 
 **Prerequisites**
 
@@ -149,7 +149,7 @@ This section demonstrates how to use msOpProf to collect profile data of Triton 
 
 1. Prepare a basic Triton operator sample `test_add.py`.
 
-    ```python
+    ```shell
     import torch
     import torch_npu
 
@@ -190,7 +190,7 @@ This section demonstrates how to use msOpProf to collect profile data of Triton 
 
     > [!NOTE]
     >
-    > This sample operator removes redundant computations unrelated to the Triton operator, retaining only the `add_kernel` Triton operator whose simulation performance needs to be collected. This significantly reduces the overall simulation runtime. Even when the `--kernel-name` option is specified, the simulator still runs operators sequentially. Therefore, you are advised to minimize unnecessary operators before running the simulation.
+    > This sample operator removes the redundant computations of other non-Triton operators and retains only one Triton operator, `add_kernel`, whose simulation performance needs to be collected. This significantly reduces the overall simulation runtime. Even when you specify the `--kernel-name` option, the simulator still runs operators sequentially. Therefore, you are advised to reduce unnecessary operators before running the simulation.
 
 ## Collecting Profile Data of CATLASS Operators
 
@@ -243,7 +243,7 @@ This section demonstrates how to use msOpProf to collect profile data of CATLASS
     ```shell
     # Switch to the build output directory
     cd output/bin
-    # Executable name | Matrix m n k | Device ID (optional)
+    # Executable name | Matrix m | n | k | Device ID (optional)
     msopprof simulator --soc-version=Ascendxxxyy ./00_basic_matmul 256 512 1024 0
     ```
 
@@ -269,7 +269,7 @@ This section demonstrates how to use msOpProf to collect profile data of CATLASS
 
 1. Prepare a basic CATLASS DSL operator sample `catlass_dsl_matmul.py`.
 
-    ```python
+    ```shell
     # catlass_dsl_matmul.py
     from catlass import tla
     from catlass.tla.runtime import from_dlpack
@@ -372,7 +372,7 @@ This section demonstrates how to use msOpProf to collect profile data of CATLASS
 
 This section demonstrates how to use msOpProf to tune an MC2 operator on the board and generate a communication and computing pipeline chart.
 
-This example uses the Ascend CL single operator invocation as an example. For other invocation scenarios, refer to the [Ascend C Operator Development Guide](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/en/guide/getting_started/ascend_c_overview_and_learning_path.md).
+This example uses Ascend C single operator invocation. For other invocation scenarios, refer to the [Ascend C Operator Development Guide](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/guide/getting_started/ascend_c_overview_and_learning_path.md).
 
 **Prerequisites**
 
@@ -381,14 +381,14 @@ This example uses the Ascend CL single operator invocation as an example. For ot
 
 **Procedure**
 
-1. Refer to [Operator Compilation and Deployment](https://gitcode.com/Ascend/msopgen/blob/master/docs/en/user_guide/msopgen_user_guide.md) to complete the compilation and deployment of the operator.
-     1. In the `CMakeLists.txt` file located in the `op_kernel` directory of the operator compilation files, add the following compilation options to enable the PrintTimeStamp custom marking and code line mapping features.
+1. Refer to [Operator Compilation and Deployment](https://gitcode.com/Ascend/msopgen/blob/26.3.0/docs/en/user_guide/msopgen_user_guide.md) to complete the compilation and deployment of the operator.
+    1. In the `CMakeLists.txt` file located in the `op_kernel` directory of the operator compilation files, add the following compilation options to enable the PrintTimeStamp custom marking and code line mapping features.
 
         ```shell
         add_ops_compile_options(ALL OPTIONS -DASCENDC_TIME_STAMP_ON -g)
         ```
 
-     2. Enter the custom operator project directory and compile and deploy the operator.
+    2. Enter the custom operator project directory and compile and deploy the operator.
 
         ```shell
         ./build_out/custom_opp_<target_os>_<target_architecture>.run
@@ -400,5 +400,5 @@ This example uses the Ascend CL single operator invocation as an example. For ot
     msopprof --output=$HOME/projects/output $HOME/projects/MyApp blockdim 1   # The --output option is optional; $HOME/projects/MyApp is the app; blockdim 1 is an optional parameter for the user app
     ```
 
-3. The following directory structure and profile data files are generated. For details, refer to the [msOpProf mode user guide](../user_guide/msopprof_user_guide.md).
+3. The interface generates the following directory structure and profile data files. For details, refer to the [msOpProf Mode User Guide](../user_guide/msopprof_user_guide.md).
 4. Import the `trace.json` or `visualize_data.bin` file into MindStudio Insight for visualization. For details, refer to [Computing Memory Heatmap](../user_guide/msopprof_user_guide.md#computing-memory-heatmap), [Communication and Computing Pipeline Chart](../user_guide/msopprof_user_guide.md#communication-and-computing-pipeline-chart), and [Roofline Bottleneck Analysis Chart](../user_guide/msopprof_user_guide.md#roofline-bottleneck-analysis-chart) in the msOpProf mode user guide.

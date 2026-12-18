@@ -8,19 +8,19 @@
 The msOpProf performance analysis tool is used to collect and analyze key performance metrics of operators running on Ascend AI Processors. You can efficiently locate software and hardware performance bottlenecks of operators based on the output performance data, thereby enhancing the overall efficiency of operator performance analysis.
 This document demonstrates the core functions of msOpProf based on the simple addition operator developed in the introductory tutorial. It helps beginners intuitively experience the efficiency and convenience that the tool brings to the operator development process.
 
-This document assumes that you have completed all operations in <a href="https://gitcode.com/Ascend/msot/blob/master/docs/en/quick_start/op_tool_quick_start.md" target="_blank">Operator Development Toolchain Quick Start</a>. If you have not done so, complete that guide first for a better learning experience.
+This document assumes that you have completed the full process in [Operator Development Toolchain Quick Start](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/quick_start/op_tool_quick_start.md). If you have not done so, complete that guide first for a better learning experience.
 
 ## 2. Procedure
 
 ### 2.1 [Environment] Mandatory Environment Preparation (Mandatory Prerequisite ⚠️)
 
-🛑 **This section is a mandatory prerequisite. Skipping it will cause many subsequent operations to fail.**
+🛑 **This section is a mandatory prerequisite. Skipping it will cause many subsequent operations to fail.**  
 This tutorial **supports only** standardized CANN container environments. It is not compatible with bare-metal machines, virtual machines, or other non-standard container deployments.
 
 #### 2.1.1 Installing the CANN Container Environment
 
 ✅ **Strictly follow the guide to complete the environment installation:**
-👉 **the <a href="https://gitcode.com/Ascend/msot/blob/master/docs/en/quick_start/installation_guide.md" target="_blank">Ascend AI Operator Development Toolchain Learning Environment Installation Guide</a>**
+👉 **[Ascend AI Operator Development Toolchain Learning Environment Installation Guide](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/quick_start/installation_guide.md)**
 
 > ⏱️ **Estimated time in an environment with external network access: about 3 minutes**
 > After the installation, you will get a standardized container environment with all operator tools, sample code, and dependent libraries preinstalled.
@@ -38,7 +38,7 @@ Before the hands-on experience, **copy the entire script and paste it into the t
 
 ### 2.2 [Prerequisite] Completing Operator Project Preparation
 
-Follow section 2.3 in <a href="https://gitcode.com/Ascend/msot/blob/master/docs/en/quick_start/op_tool_quick_start.md#23-development-building-the-operator-project-msopgen" target="_blank">Operator Development Toolchain Quick Start</a> to complete the operator project preparation.
+Follow section 2.3 in [Operator Development Toolchain Quick Start](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/quick_start/op_tool_quick_start.md#23-development-building-the-operator-project-msopgen) to complete the operator project preparation.
 
 ### 2.3 [Tuning] Analyzing Operator Performance (msOpProf)
 
@@ -66,16 +66,16 @@ bash ./build.sh
 MY_OP_PKG=$(find ./build_out -maxdepth 1 -name "custom_opp_*.run" | head -1) && bash $MY_OP_PKG
 ```
 
-#### 2.3.2 Starting Collection on On-board Hardware and Simulator
+#### 2.3.2 Starting Collection on Real Hardware and Simulator
 
 > [!NOTE]
 >
-> **Key Point: Difference Between On-board Hardware and Simulator Collection**
-> On-board hardware: precisely captures real hardware characteristics such as operator execution time, pipe usage, memory bandwidth, and cache behavior, which are often difficult to reproduce with high fidelity on a simulator.
+> **Key Point: Difference Between Real Hardware and Simulator Collection**
+> Real hardware: precisely captures hardware characteristics such as operator execution time, pipe usage, memory bandwidth, and cache behavior, which are often difficult to reproduce with high fidelity on a simulator.
 > Simulator: provides more complete and stable analysis capabilities in instruction stream tracing and code hot spot location, but has limited simulation accuracy for hardware-related behaviors like memory access latency and bandwidth bottlenecks.
-> Therefore, combine both methods to leverage their complementary advantages for comprehensive performance diagnosis. If you do not have on-board hardware (NPU) in some scenarios, use the simulator mode for preliminary performance estimation and hotspot analysis.
+> Therefore, combine both methods to leverage their complementary advantages for comprehensive performance diagnosis. If you do not have real hardware (NPU) in some scenarios, use simulator mode for preliminary performance estimation and hot spot analysis.
 
-##### 2.3.2.1 Performance Collection on On-board Hardware
+##### 2.3.2.1 Performance Collection on Real Hardware
 
 Run the following commands:
 
@@ -87,7 +87,7 @@ msopprof --output=./msopprof_output_npu ./execute_add_op
 ##### 2.3.2.2 Performance Collection on Simulator
 
 > [!NOTE]
-> 
+>
 > The value of the `--soc-version` parameter can be obtained by running `python3 -c "import acl; print(acl.get_soc_name())"`. xxxyy indicates the type of the processor actually used.
 
 ```shell
@@ -96,7 +96,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=./msopprof_output_sim ./ex
 
 #### 2.3.3 Viewing Performance Data Results
 
-The tool generates results in `.csv` and `.bin` files in the directory specified by `--output`. For the generated directory structure, see [Directory Structure Reference](../user_guide/msopprof_simulator_user_guide.md#directory-structure-reference). If no error is reported, the execution is successful.
+The tool generates result files in `.csv` and `.bin` formats in the directory specified by `--output`. For the generated directory structure, see [Directory Structure Reference](../user_guide/msopprof_simulator_user_guide.md#directory-structure-reference). If no error is reported, the execution is successful.
 
 **`.csv` Files**
 For example, you can see the following information after opening the `MemoryUB.csv` file:
@@ -122,12 +122,12 @@ The aforementioned `.bin` file can be opened using the MindStudio Insight tool t
 
 ##### 2.3.4.1 Installing MindStudio Insight
 
-Refer to the <a href="https://gitcode.com/Ascend/msinsight/blob/master/docs/en/install_guide/mindstudio_insight_install_guide.md" target="_blank">MindStudio Insight Tool Documentation</a> to install the tool.
+Refer to [MindStudio Insight Tool Documentation](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/install_guide/mindstudio_insight_install_overview.md) to install the tool.
 
 ##### 2.3.4.2 Viewing with MindStudio Insight
 
 MindStudio Insight is a standalone application after installation. Perform the following operations: click **Import Data** in the upper left corner, import `visualize_data.bin`, and then open the **Details** page to see various detailed charts.
-For detailed operations and the specific meanings of the charts, refer to the <a href="https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/basic_operations.md" target="_blank">MindStudio Insight Tool Documentation</a>.
+For detailed operations and the specific meanings of the charts, refer to the [MindStudio Insight Tool Documentation](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/basic_operations.md).
 
 #### 2.3.5 Restoring Modified Files
 

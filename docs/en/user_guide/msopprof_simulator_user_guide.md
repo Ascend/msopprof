@@ -41,7 +41,7 @@ msOpProf demonstrates single-operator tuning capabilities such as instruction pi
 
 - Configure related environment variables by referring to the [MindStudio Ops Profiler Installation Guide](../install_guide/msopprof_install_guide.md).
 - The default simulator library loading directory varies by platform. Ascend 950PR&950DT products load the simulator library in the `${INSTALL_DIR}/tools/simulator/<soc-version>/camodel` directory by default. Atlas A2 products and Atlas A3 products load the simulator library in the `${INSTALL_DIR}/tools/simulator/<soc-version>/lib` directory by default. If you do not specify the `--soc-version` parameter, you can use the `LD_LIBRARY_PATH` environment variable to specify a custom simulator library directory and change the simulator source.
-- To use MindStudio Insight for viewing, install the MindStudio Insight software package separately. For download links, see the [MindStudio Insight Installation Guide](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/install_guide/mindstudio_insight_install_guide.md).
+- To use MindStudio Insight for viewing, install the MindStudio Insight software package separately. For download links, see the [MindStudio Insight Installation Guide](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/install_guide/mindstudio_insight_install_overview.md).
 - For Atlas A2 products, if you want to use the [template library](https://gitcode.com/cann/catlass/blob/master/scripts/build.sh) for simulation, add the `--simulator` option to the compilation script to compile the operator in simulator mode. For details, see this [sample](https://gitcode.com/cann/catlass/blob/master/docs/en/1_Practice/evaluation/performance_tools.md).
 
     ```shell
@@ -56,7 +56,7 @@ msOpProf demonstrates single-operator tuning capabilities such as instruction pi
 ## Precautions
 
 - msOpProf depends on the msopprof executable file in the CANN package. The API usage in this file is the same as that in msopprof. This file is provided by the CANN package and does not need to be installed separately.
-- After you press `CTRL+C`, the operator execution stops, and the tool generates a profile data file based on existing information. If you do not need to generate the file, press `Ctrl+C` again.
+- After you press `CTRL+C`, the operator execution stops, and the tool generates a profile data file based on existing information. If you do not need to generate the file, press `CTRL+C` again.
 - If the `--output` option is not specified, ensure that other users do not have the write permission on the upper-level directory of the current path.
 - Before using msopprof simulator, ensure that the application functions properly.
 - Do not initiate more than one profile data collection task on the same device.
@@ -66,7 +66,7 @@ msOpProf demonstrates single-operator tuning capabilities such as instruction pi
     - Avoid high-risk operations (such as deleting files, deleting directories, changing passwords, and running privilege escalation commands) to prevent security risks.
 - The default simulator library loading directory varies by platform. For Ascend 950PR&950DT products, you must specify the chip type using `--soc-version`, and selecting a simulator using `LD_LIBRARY_PATH` is not supported. In this case, if the application binary links the simulator library in the `${INSTALL_DIR}/tools/simulator/<soc-version>/lib` directory through `DT_RPATH`, the `lib` directory is used. In other cases, the `camodel` directory of the simulator specified by `--soc-version` is used. Atlas A2 products and Atlas A3 products load the `${INSTALL_DIR}/tools/simulator/<soc-version>/lib` directory by default. When `--soc-version` is not specified, you can still specify the simulator library through `LD_LIBRARY_PATH`.
 - Ascend 950PR&950DT products support running simulation for Ascend C operators compiled in npu mode or sim mode. If an operator is compiled in npu mode, the simulator in the `${INSTALL_DIR}/tools/simulator/<soc-version>/camodel` directory is used for simulation. If the operator is compiled in sim mode, the simulator is dynamically selected based on the simulator library linked during compilation.
-- When starting simulation on Ascend 950DT products, if a log directory exists in the operator directory or the program is interrupted during simulation, some simulator running logs may be written. You do not need to be aware of these logs, and you can delete them directly.
+- When starting simulation on Ascend 950PR&950DT products, if a log directory exists in the operator directory or the program is interrupted during simulation, some simulator running logs may be written. You do not need to be aware of these logs, and you can delete them directly.
 
 ## Command Reference
 
@@ -102,7 +102,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 </td>
 <td class="cellrowborder" valign="top" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p011233417332"><span>Specifies the absolute or relative path of the binary file </span><code id="zh-cn_topic_0000002016036877_b695415337500">*.o</code><span> generated after operator compilation</span>. <span>For details, see </span><a href="./extended_functions.md#json-configuration-file-description">JSON Configuration File Description</a><span>.</span></p>
 <p id="zh-cn_topic_0000002016036877_p1611218349332">Before operator tuning, you can obtain the operator binary <code id="zh-cn_topic_0000002016036877_b1845814318519"><span>*.</span>o</code> file in either of the following ways:</p>
-<ul id="zh-cn_topic_0000002016036877_ul81131345339"><li>Refer to <strong>Modifying and Executing One-Click Compilation and Execution Script</strong> in <strong>Direct Kernel Invocation Based on a Sample Project</strong> &gt; <a href="https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/en/guide/programming_guide/appendix/completing_kernel_launch_based_on_sample_project.md" target="_blank" rel="noopener noreferrer"><strong>Kernel Launch</strong></a> of the <span id="zh-cn_topic_0000002016036877_ph20112143419334">Ascend C Operator Development Guide</span> to obtain the NPU executable file, and then manually extract the <span></span><code>.o</code> file from the executable file.</li><li>Refer to <a href="https://gitcode.com/Ascend/msopgen/blob/master/docs/en/user_guide/msopgen_user_guide.md#153-%E7%AE%97%E5%AD%90%E7%BC%96%E8%AF%91%E9%83%A8%E7%BD%B2" target="_blank" rel="noopener noreferrer">Operator Compilation and Deployment</a>. The <code id="zh-cn_topic_0000002016036877_b17819952105016">.o</code> file is automatically generated during operator compilation.</li></ul>
+<ul id="zh-cn_topic_0000002016036877_ul81131345339"><li>Refer to <strong>Modifying and Executing One-Click Compilation and Execution Script</strong> in <strong>Direct Kernel Invocation Based on a Sample Project</strong> &gt; <a href="https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/en/guide/programming_guide/appendix/completing_kernel_launch_based_on_sample_project.md" target="_blank" rel="noopener noreferrer"><strong>Kernel Launch</strong></a> of the <span id="zh-cn_topic_0000002016036877_ph20112143419334">Ascend C Operator Development Guide</span> to obtain the NPU executable file, and then manually extract the <span></span><code>.o</code> file from the executable file.</li><li>Refer to <a href="https://gitcode.com/Ascend/msopgen/blob/26.3.0/docs/en/user_guide/msopgen_user_guide.md" target="_blank" rel="noopener noreferrer">Operator Compilation and Deployment</a>. The <code id="zh-cn_topic_0000002016036877_b17819952105016">.o</code> file is automatically generated during operator compilation.</li></ul>
 <p id="p811246204">Ensure that users in the group and other groups do not have the write permission on the JSON file specified by <code>--config</code> and its parent directory. In addition, ensure that the owner of the parent directory of the JSON file is the current user.</p>
 <div class="p" id="p20157517201"> For A2/A3 products, use the <code>LD_LIBRARY_PATH</code> environment variable to set the simulator type. For A5 products, you can only use the <code>--soc-version</code> parameter to specify the chip type. <pre class="screen" id="screen011316904">export LD_LIBRARY_PATH=${INSTALL_DIR}/tools/simulator/Ascendxxxyy/lib:$LD_LIBRARY_PATH // xxxyy indicates the type of the processor used by the user</pre>
 </div>
@@ -139,7 +139,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 </div>
 <ul id="zh-cn_topic_0000002016036877_ul21140347333"><li><code>PMSampling</code>: enables and visualizes the memory channel throughput waveform, for example, <code>--aic-metrics=PMSampling</code>. For details, see <a href="#memory-channel-throughput-waveform-chart">Memory Channel Throughput Waveform Chart</a> <ul id="zh-cn_topic_0000002016036877_ul536462164812"><li><code>--core-id</code> does not take effect for the <code>PMSampling</code> parameter. <code>PMSampling</code> parses all cores. </li><li>This feature is disabled by default.</li><li>This parameter currently supports only Atlas A3 products and Atlas A2 products. Ascend 950PR&950DT products are not supported.</li></ul>
 </li></ul>
-<ul id="zh-cn_topic_0000002016036877_ul17160143219117"><li><code>Overhead</code>: controls whether the scalar header overhead is enabled.<p id="p1253172210220">When <code>--aic-metrics=Overhead</code> is configured, the pipeline chart displays the corresponding scalar overhead time, which is divided into <code>cache_time</code> and <code>ccu_time</code>. For details about the displayed content, see <a href="#scalar-time-consumption">Scalar Time Consumption</a>.<ul id="zh-cn_topic_0000002016036877_ul536462164813"><li>This parameter currently supports only Atlas A3 products and Atlas A2 products. Ascend 950PR&950DT products are not supported.</li><li>To display scalar header overhead data normally in MindStudio Insight, the MindStudio Insight version must be MindStudio-Insight_26.1.0 or later.</li></ul></p>
+<ul id="zh-cn_topic_0000002016036877_ul17160143219117"><li><code>Overhead</code>: Controls whether the scalar header overhead is enabled.<p id="p1253172210220">When <code>--aic-metrics=Overhead</code> is configured, the pipeline chart displays the corresponding scalar overhead time, which is divided into <code>cache_time</code> and <code>ccu_time</code>. For details about the displayed content, see <a href="#scalar-time-consumption">Scalar Time Consumption</a>.<ul id="zh-cn_topic_0000002016036877_ul536462164813"><li>This parameter currently supports only Atlas A3 products and Atlas A2 products. Ascend 950PR&950DT products are not supported.</li><li>To display scalar header overhead data normally in MindStudio Insight, the MindStudio Insight version must be MindStudio-Insight_26.1.0 or later.</li></ul></p>
 </li></ul>
 </td>
 <td class="cellrowborder" valign="top" width="11.741174117411742%" headers="mcps1.2.4.1.3 "><p id="zh-cn_topic_0000002016036877_p4115163416335">No</p>
@@ -169,11 +169,11 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 <tr id="zh-cn_topic_0000002016036877_row17115153411335"><td class="cellrowborder" valign="top" width="25.232523252325233%" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000002016036877_p151151034143316">--mstx</p>
 </td>
 <td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p197151054181117">Determines whether the operator tuning tool enables the mstx APIs used in the user code program.</p>
-<p id="zh-cn_topic_0000002016036877_p161151134173317">The default value is <code>off</code>, indicating that the mstx APIs are disabled.</p>
+<p id="zh-cn_topic_0000002016036877_p161151134173317">The default value is <code>false</code>, indicating that the mstx APIs are disabled.</p>
 <p id="zh-cn_topic_0000002016036877_p18115834193315">When <code>--mstx=true</code> is set, the operator tuning tool enables the mstx API used in the user program.</p>
 <p id="zh-cn_topic_0000002016036877_p151157346336">For example:</p>
 <pre class="code_wrap" id="zh-cn_topic_0000002016036877_screen811523463318">msopprof simulator --soc-version=Ascendxxxyy --mstx=true ./add_custom <span>// </span>xxxyy indicates the type of the processor used by the user</pre>
-<p id="zh-cn_topic_0000002016036877_p1776694422415"></p>The <code>mstxRangeStartA</code> and <code>mstxRangeEnd</code> interfaces in the mstx API are supported, allowing for the enabling of operator tuning in specified ranges. For details about parameters, see the <span id="zh-cn_topic_0000002016036877_ph2878123711242"><a href="https://gitcode.com/Ascend/mstx/blob/master/docs/en/api_reference/Common/mstxRangeStartA.md" target="_blank" rel="noopener noreferrer">mstxRangeStartA</a></span> and <span id="zh-cn_topic_0000002016036877_ph137651944162412"><a href="https://gitcode.com/Ascend/mstx/blob/master/docs/en/api_reference/Common/mstxRangeEnd.md" target="_blank" rel="noopener noreferrer">mstxRangeEnd</a></span> interfaces in the <span id="zh-cn_topic_0000002016036877_ph1583812516245">MindStudio mstx API Reference</span>.
+<p id="zh-cn_topic_0000002016036877_p1776694422415"></p>The <code>mstxRangeStartA</code> and <code>mstxRangeEnd</code> interfaces in the mstx API are supported, which enable operator tuning in specified ranges. For details about parameters, see the <span id="zh-cn_topic_0000002016036877_ph2878123711242"><a href="https://gitcode.com/Ascend/mstx/blob/26.3.0/docs/en/api_reference/Common/mstxRangeStartA.md" target="_blank" rel="noopener noreferrer">mstxRangeStartA</a></span> and <span id="zh-cn_topic_0000002016036877_ph137651944162412"><a href="https://gitcode.com/Ascend/mstx/blob/26.3.0/docs/en/api_reference/Common/mstxRangeEnd.md" target="_blank" rel="noopener noreferrer">mstxRangeEnd</a></span> interfaces in the <span id="zh-cn_topic_0000002016036877_ph1583812516245">MindStudio mstx API Reference</span>.
 </td>
 <td class="cellrowborder" valign="top" width="11.741174117411742%" headers="mcps1.2.4.1.3 "><p id="zh-cn_topic_0000002016036877_p131151034163318">No</p>
 </td>
@@ -211,7 +211,7 @@ msopprof simulator --soc-version=Ascendxxxyy --output=/home/projects/output /hom
 </tr>
 <tr id="zh-cn_topic_0000002016036877_row104315393543"><td class="cellrowborder" valign="top" width="25.232523252325233%" headers="mcps1.2.4.1.1 "><p id="zh-cn_topic_0000002016036877_p102401740175414">--dump</p>
 </td>
-<td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p18606195017712">Specifies whether to generate the simulator dump folder.</p>
+<td class="cellrowborder" valign="top" width="63.02630263026302%" headers="mcps1.2.4.1.2 "><p id="zh-cn_topic_0000002016036877_p18606195017712">Specifies whether to generate the simulator dump folder in simulation mode.</p>
 <p id="zh-cn_topic_0000002016036877_p3562736122116">The value can be <code>true</code> or <code>false</code>. The default value is <code>false</code>, indicating that the simulator dump folder is not generated.</p>
 <p id="p195771271259">Note:</p>
 <ul id="ul537191457"><li>This parameter is valid only for <span id="zh-cn_topic_0000002016036877_ph8606165015710">Atlas A2 products</span>, <span id="zh-cn_topic_0000002016036877_ph96063504712">Atlas A3 products</span>, and Ascend 950PR&950DT products. Ascend 950PR&950DT products enable camodel online parsing by default and do not generate simulator dump files. When <code>--dump=true</code> is specified, instruction callback dump files are retained. </li><li>This parameter applies only to the single-process scenario and does not support the scenario where two operators run at the same time.</li></ul>
@@ -268,7 +268,7 @@ msOpProf assists in identifying exceptions in the operator memory, code, and ins
     > - If the `-g` compilation option is added, the generated binary file contains debugging information. You are advised to restrict access to user programs with debugging information to authorized personnel only.
     > - If the functions provided by the llvm-symbolizer component are not used, do not include `-g` when compiling the program that is input to msOpProf. In this case, msOpProf does not call the functions of the llvm-symbolizer component.
 
-    - For an operator project created by referring to the msOpGen tool, edit the `CMakeLists.txt` file in the `op_kernel` directory of the operator project. For details, see [Creating an Operator Project](https://gitcode.com/Ascend/msopgen/blob/master/docs/en/user_guide/msopgen_user_guide.md).
+    - For an operator project created by referring to the msOpGen tool, edit the `CMakeLists.txt` file in the `op_kernel` directory of the operator project. For details, see [Creating an Operator Project](https://gitcode.com/Ascend/msopgen/blob/26.3.0/docs/en/user_guide/msopgen_user_guide.md).
 
         ```shell
         add_ops_compile_options(ALL OPTIONS -g)
@@ -278,7 +278,7 @@ msOpProf assists in identifying exceptions in the operator memory, code, and ins
 
         > [!NOTE]
         >
-        > - Select the `npu-arch` parameter corresponding to the deployed NPU hardware architecture. For example, for Ascend 950PR&950DT products, change it to `dav-3510`. The parameter value `dav-2201` in this sample applies to Ascend A2/A3 products.
+        > - Select the `npu-arch` parameter corresponding to the deployed NPU hardware architecture. For example, for Ascend 950PR&950DT products, change it to `dav-3510`. The parameter value `dav-2201` in this sample applies to Atlas A2 products and Atlas A3 products.
         > - When downloading the code sample, run the following command to specify the branch version:
         >
         >    ```shell
@@ -321,9 +321,9 @@ Configure msopprof simulator, and then perform the following steps to enable the
 > - Currently, msOpProf does not support the `-O0` compilation option.
 > - The collection of MC2 and HCCL operators is not supported in the simulation environment.
 > - The number of simulation cores set by the user cannot exceed the number of physical cores.
-> - If you only need to focus on the performance of specific operators, invoke the [TRACE_START](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/API/ascendcopapi/docs/en/api/Utils-API/tuning_interface/TRACE_START.md) and [TRACE_STOP](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/API/ascendcopapi/docs/en/api/Utils-API/tuning_interface/TRACE_STOP.md) APIs within a single core on Atlas A3 products, Atlas inference products, and Atlas A2 products. These interfaces are described in the "Debugging APIs" section of the Ascend C Operator Development API. Additionally, add `-DASCENDC_TRACE_ON` to the compilation configuration file. For details, see the [method for adding `-DASCENDC_TRACE_ON`](#adding-dascendc-trace-on). Only after this can pipeline chart information for the specified range be generated. For details on the pipeline chart content, see [Instruction Pipeline Chart](#instruction-pipeline-chart).
+> - If you only need to focus on the performance of specific operators, invoke the [TRACE_START](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/api/Utils-API/tuning_interface/TRACE_START.md) and [TRACE_STOP](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/api/Utils-API/tuning_interface/TRACE_STOP.md) APIs within a single core on Atlas A3 products, Atlas inference products, and Atlas A2 products. These interfaces are described in the "Debugging APIs" section of the Ascend C Operator Development API. Additionally, add `-DASCENDC_TRACE_ON` to the compilation configuration file. For details, see the [method for adding `-DASCENDC_TRACE_ON`](#adding-dascendc-trace-on). Only after this can pipeline chart information for the specified range be generated. For details on the pipeline chart content, see [Instruction Pipeline Chart](#instruction-pipeline-chart).
 > - Add `-DASCENDC_TRACE_ON` to the compilation configuration file. For details, see the following sample project. <a id="adding-dascendc-trace-on"></a>
->    For the [basic_api_tque_add Operator Project](https://gitcode.com/cann/asc-devkit/tree/9.0.0/examples/01_simd_cpp_api/00_introduction/01_add/basic_api_tque_add), add `-DASCENDC_TRACE_ON` to the ASC language options of `target_compile_options` in the `${git_clone_path}/asc-devkit/examples/01_simd_cpp_api/00_introduction/01_add/basic_api_tque_add/CMakeLists.txt` file, and select the `npu-arch` parameter corresponding to the deployed NPU hardware architecture. For example, for Ascend 950PR&950DT products, change it to `dav-3510`. The parameter value `dav-2201` in this sample applies to Ascend A2/A3 products.
+>    For the [basic_api_tque_add Operator Project](https://gitcode.com/cann/asc-devkit/tree/9.0.0/examples/01_simd_cpp_api/00_introduction/01_add/basic_api_tque_add), add `-DASCENDC_TRACE_ON` to the ASC language options of `target_compile_options` in the `${git_clone_path}/asc-devkit/examples/01_simd_cpp_api/00_introduction/01_add/basic_api_tque_add/CMakeLists.txt` file, and select the `npu-arch` parameter corresponding to the deployed NPU hardware architecture. For example, for Ascend 950PR&950DT products, change it to `dav-3510`. The parameter value `dav-2201` in this sample applies to Atlas A2 products and Atlas A3 products.
 >
 >    ```shell
 >   target_compile_options(add PRIVATE
@@ -455,10 +455,10 @@ Visualizes the `visualize_data.bin` or `trace.json` files generated by msopprof 
 
 **Precautions**
 
-- For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/system_tuning/timeline.md) in MindStudio Insight Operator Tuning.
+- For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/system_tuning/timeline.md) in MindStudio Insight Operator Tuning.
 - If the `-g` compilation option is added, the generated binary file contains debugging information. You are advised to restrict access to user programs with debugging information to authorized personnel only.
 - If the functions provided by the llvm-symbolizer component are not used, do not include `-g` when compiling the program that is input to msOpProf. In this case, msOpProf does not call the functions of the llvm-symbolizer component.
-- If you only need to focus on the performance of specific operators, invoke the [TRACE_START](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/API/ascendcopapi/docs/en/api/Utils-API/tuning_interface/TRACE_START.md) and [TRACE_STOP](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/API/ascendcopapi/docs/en/api/Utils-API/tuning_interface/TRACE_STOP.md) APIs, which are described in the "Debugging APIs" section of the Ascend C Operator Development API, within a single core on Atlas A3 products, Atlas inference products, Atlas A2 products, and Ascend 950PR&950DT products. Additionally, add `-DASCENDC_TRACE_ON` to the compilation configuration file. For details, see the [method for adding `-DASCENDC_TRACE_ON`](#adding-dascendc-trace-on). Only after this can pipeline chart information for the specified range be generated.
+- If you only need to focus on the performance of specific operators, invoke the [TRACE_START](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/api/Utils-API/tuning_interface/TRACE_START.md) and [TRACE_STOP](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/api/Utils-API/tuning_interface/TRACE_STOP.md) APIs, which are described in the "Debugging APIs" section of the Ascend C Operator Development API, within a single core on Atlas A3 products, Atlas inference products, Atlas A2 products, and Ascend 950PR&950DT products. Additionally, add `-DASCENDC_TRACE_ON` to the compilation configuration file. For details, see the [method for adding `-DASCENDC_TRACE_ON`](#adding-dascendc-trace-on). Only after this can pipeline chart information for the specified range be generated.
 
 ### Usage Instructions
 
@@ -466,7 +466,7 @@ The `trace.json` file can be visualized using either the Chrome browser or MindS
 
 - Chrome
 
-    Enter `chrome://tracing` in the address box, drag and drop the instruction pipeline chart file (`trace.json`) generated by msopprof simulator into the blank area to view the file. Use the keyboard shortcuts to navigate: `W` (zoom in), `S` (zoom out), `A` (pan left), and `D` (pan right). For details about the key fields, see [**Table 1** Key fields](#key-fields).
+    Enter `chrome://tracing` in the address box of the Chrome browser, drag and drop the instruction pipeline chart file (`trace.json`) generated in msopprof simulator mode into the blank area to view the file. Use the keyboard shortcuts to navigate: `W` (zoom in), `S` (zoom out), `A` (pan left), and `D` (pan right). For details about the key fields, see [**Table 1** Key fields](#key-fields).
 
     **Table 1** Key fields<a id="key-fields"></a>
 
@@ -480,7 +480,7 @@ The `trace.json` file can be visualized using either the Chrome browser or MindS
     |MTE3|Pipeline of data transfer from UBUF to {DDR/GM, L2, L1} or L1 to {DDR/L2}.|
     |FIXP|Pipeline of data transfer from FIXPIPE L0C to OUT/L1 (displayed only for Atlas A2 products).|
     |FLOWCTRL|Control flow instruction.|
-    |CACHEMISS|iCache miss.|
+    |CACHEMISS|ICache miss.|
     |USEMASK|Custom instrumentation range. If there are nested ranges within the same USEMASK, or if there is only `TRACE_START` but no `TRACE_STOP`, the instruction pipeline chart cannot be drawn correctly.|
     |ALL|Indicates that instructions in this channel are executed in all channels.|
     |PUSHQ|VF/SIMT instructions.|
@@ -492,7 +492,7 @@ The `trace.json` file can be visualized using either the Chrome browser or MindS
 
 - MindStudio Insight
 
-    Visualizes the generated `trace.json` or `visualize_data.bin` files.
+    Import the generated `trace.json` file or `visualize_data.bin` file into MindStudio Insight for visualization.
 
     MindStudio Insight provides a timeline view of instruction execution on Ascend AI Processors. You can identify the timing optimization opportunities of micro instructions by analyzing the instruction details, execution times, call stacks of the code associated with the instruction, and synchronization lines between instructions and pipelines. By observing pipeline arrangements on the timeline, you can identify potential performance issues during operator execution, such as ineffective parallelization between instructions.
 
@@ -506,8 +506,8 @@ The `trace.json` file can be visualized using either the Chrome browser or MindS
     **Figure 2** Scalar time consumption<a id="scalar-time-consumption"></a>
     ![](../figures/scalar-time-consumption-in-simulation-pipeline.png "Scalar time consumption")
 
-    - Set `--aic-metrics=overhead` to control whether the scalar header overhead feature is enabled.
-    - The scalar header overhead time can be divided into two parts: cache and ccu. `cache_time` indicates the time from when an instruction is issued from the iCache to when it enters the IQ, and `ccu_time` indicates the time from when the instruction enters the IQ to when it is popped out.
+    - Set `--aic-metrics=Overhead` to control whether the scalar header overhead feature is enabled.
+    - The scalar header overhead time can be divided into two parts: cache and ccu. `cache_time` indicates the time from when an instruction is issued from the ICache to when it enters the IQ, and `ccu_time` indicates the time from when the instruction enters the IQ to when it is popped out.
 
     **Figure 3** Synchronization instruction connection display<a id="synchronization-instruction-connection-display"></a>
     ![](../figures/synchronization-instruction-connection-display.png "Synchronization instruction connection display")
@@ -525,7 +525,7 @@ Visualizes the `visualize_data.bin` files generated by msopprof simulator. On th
 
 **Precautions**
 
-- For detailed MindStudio Insight operations and field explanations, see [Source](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/overview.md) in MindStudio Insight Operator Tuning.
+- For detailed MindStudio Insight operations and field explanations, see [Source](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/operator_tuning/source.md) in MindStudio Insight Operator Tuning.
 - If the `-g` compilation option is added, the generated binary file contains debugging information. You are advised to restrict access to user programs with debugging information to authorized personnel only.
 - The operator program must be compiled with the `-g` option. Otherwise, msOpProf will not display the hot spot map and will not call the relevant functions of the llvm-symbolizer component to implement code-to-PC mapping.
 - Operator code hot spot maps cannot be generated for MC2 or LCCL operators.
@@ -567,11 +567,11 @@ The following figure shows the operator code hot spot map.
 
 ### Description
 
-Visualizes the `visualize_data.bin` files generated by msopprof simulator. On the page, you can view the statistical analysis of the memory bandwidth of the operator MTE log channel over time, helping you identify the bandwidth usage of the operator during different operator stages and evaluate the feasibility of bandwidth optimization.
+The `visualize_data.bin` files generated in msopprof simulator mode can be visualized in MindStudio Insight. On the page, you can view the statistical analysis of the memory bandwidth of each MTE channel of the operator over time, helping you identify the bandwidth usage of the operator during different operator stages and evaluate the feasibility of bandwidth optimization.
 
 **Precautions**
 
-- For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/master/docs/en/user_guide/system_tuning/timeline.md) in MindStudio Insight Operator Tuning.
+- For detailed MindStudio Insight operations and field explanations, see [Timeline](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/system_tuning/timeline.md) in MindStudio Insight Operator Tuning.
 - Memory channel throughput waveform charts can only be displayed for Atlas A2 products and Atlas A3 products.
 - This feature is disabled by default. The `--core-id` setting has no effect on this feature.
 

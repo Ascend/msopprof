@@ -446,7 +446,7 @@ The key fields are as follows.
 
 ## OpBasicInfo (Basic Operator Information)
 
-`OpBasicInfo.csv` stores the basic operator information, including the operator names, operator types, block dim, and time consumptions. For details, see the field description in the following table.
+`OpBasicInfo.csv` stores the basic operator information, including the operator names, operator types, block dim, and time consumption. For details, see the field description in the following table.
 
 **Figure 1** OpBasicInfo.csv file
 
@@ -467,6 +467,16 @@ The key fields are as follows.
 |PID|ID of the process used for running the operator.|
 |Current Freq|Current operating frequency of the AI processor.|
 |Rated Freq|Theoretical frequency of the AI processor.|
+
+## Summary (Basic Operator Information Summary)
+
+When an on-board tuning task produces two or more valid operator execution records, the basic operator information summary file `summary.csv` is generated. When fewer than two valid records exist, no summary is generated. Each row corresponds to one operator execution record and is displayed in `Device ID` order.
+
+**Figure 1** summary.csv
+
+![](../figures/summary-csv-file.png "summary.csv file")
+
+The key field description is the same as that in [OpBasicInfo (Basic Operator Information)](#opbasicinfo-basic-operator-information).
 
 ## PipeUtilization (Execution Time and Ratios of Compute Units and MTEs)
 
@@ -510,7 +520,7 @@ The key fields are as follows.
 |ai*_scalar_mte3_stall_time(us)|Blockage time of Scalar instructions (scalar computing instructions) caused by a full MTE3 IQ.|
 |aic_scalar_cube_stall_time(us)|Blockage time of Scalar instructions (scalar computing instructions) caused by a full Cube IQ.|
 |aiv_scalar_vector_stall_time(us)|Blockage time of Scalar instructions (scalar computing instructions) caused by a full Vector IQ.|
-|ai*_scalar_wait_ib_time(us)|Time spent by Scalar instructions (scalar computing instructions) waiting for iCache via the instruction buffer (IB).|
+|ai*_scalar_wait_ib_time(us)|Time spent by Scalar instructions (scalar computing instructions) waiting for ICache via the instruction buffer (IB).|
 |aiv_scalar_stall_by_ub_time(us)|Blockage time of Scalar instructions (scalar computing instructions) caused by the UB.|
 |ai*_scalar_ratio|Ratio of cycles taken to execute Scalar instructions (scalar computing instructions) to the total cycles.|
 |aic_fixpipe_time(us)|Time taken to execute fixpipe instructions (L0C-to-GM/L1 data transfer).|
@@ -521,7 +531,7 @@ The key fields are as follows.
 |ai*_mte2_ratio|Ratio of cycles taken to execute MTE2 instructions (GM-to-AI Core data transfer) to the total cycles.|
 |ai*_mte3_time(us)|Time taken to execute MTE3 instructions (AI Core-to-GM data transfer).|
 |ai*_mte3_ratio|Ratio of cycles taken to execute MTE3 instructions (AI Core-to-GM data transfer) to the total cycles.|
-|ai*_icache_miss_rate|iCache miss rate, that is, L1 cache that does not hit instructions. The smaller the value, the better.|
+|ai*_icache_miss_rate|ICache miss rate, that is, L1 cache that does not hit instructions. The smaller the value, the better.|
 |aic_mte3_active_bw(GB/s)|Active bandwidth of MTE3 instructions (AI Core-to-DDR Cube data transfer) corresponding to the active cycles.|
 |aiv_mte3_active_bw(GB/s)|Active bandwidth of MTE3 instructions (AI Core-to-DDR AIV data transfer) corresponding to the active cycles.|
 |aic_fixpipe_active_bw(GB/s)|Active bandwidth of fixpipe instructions (L0C-to-OUT/L1 data transfer) corresponding to the active cycles.|
@@ -555,7 +565,7 @@ The key fields are as follows.
 |aic_mte2_ratio|Ratio of cycles taken to execute MTE2 instructions (GM-to-AI Core data transfer) to the total cycles.|
 |aic_mte3_time(us)|Time taken to execute MTE3 instructions (AI Core-to-GM data transfer).|
 |aic_mte3_ratio|Ratio of cycles taken to execute MTE3 instructions (AI Core-to-GM data transfer) to the total cycles.|
-|aic_icache_miss_rate|iCache miss rate, that is, L1 cache that does not hit instructions. The smaller the value, the better.|
+|aic_icache_miss_rate|ICache miss rate, that is, L1 cache that does not hit instructions. The smaller the value, the better.|
 |aic_vec_time(us)|Time taken to execute Vector instructions (vector computing instructions).|
 |aic_vec_ratio|Ratio of cycles taken to execute Vector instructions (vector computing instructions) to the total cycles.|
 <!-- end id16 -->
@@ -573,7 +583,6 @@ The key fields are as follows.
 
 |Field|Description|
 |--|--|
-
 |block_id|Number of running task blocks, which corresponds to the number of cores configured during task running|
 |sub_block_id|Name and sequence number of each block used for task running|
 |aic_time(us)|Execution time of each AI Cube Core compute unit after the task is allocated to the unit, in microseconds (μs)|
@@ -594,7 +603,7 @@ The key fields are as follows.
 |ai*_mte2_ratio|Ratio of cycles taken to execute MTE2 instructions (GM-to-AI Core data transfer) to the total cycles.|
 |ai*_mte3_time(us)|Time taken to execute MTE3 instructions (AI Core-to-GM data transfer).|
 |ai*_mte3_ratio|Ratio of cycles taken to execute MTE3 instructions (AI Core-to-GM data transfer) to the total cycles.|
-|ai*_icache_miss_rate|iCache miss rate, that is, L1 cache that does not hit instructions. The smaller the value, the better.|
+|ai*_icache_miss_rate|ICache miss rate, that is, L1 cache that does not hit instructions. The smaller the value, the better.|
 |aic_mte3_active_bw(GB/s)|Active bandwidth for MTE3 instructions (AI Core-to-DDR Cube data transfer).|
 |aiv_mte3_active_bw(GB/s)|Active bandwidth for MTE3 instructions (AI Core-to-DDR AIV data transfer).|
 |aic_fixpipe_active_bw(GB/s)|Active bandwidth for fixpipe instructions (L0C-to-OUT/L1 data transfer).|

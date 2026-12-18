@@ -8,7 +8,7 @@ This section demonstrates how to use the instruction pipeline charts of the msOp
 
 **Procedure**
 
-1. Import the `visualize_data.bin` file obtained from the operator simulation profile to MindStudio Insight by referring to the [msOpProf Simulator User Guide](../user_guide/msopprof_simulator_user_guide.md). For details, see [Importing Profile Data](https://gitcode.com/Ascend/msinsight/blob/26.1.0/docs/en/user_guide/basic_operations.md#importing-data) in the *MindStudio Insight User Guide*. <a id="import-data"></a>
+1. Import the `visualize_data.bin` file obtained from the operator simulation profile to MindStudio Insight by referring to the [msOpProf Simulator Mode User Guide](../user_guide/msopprof_simulator_user_guide.md). For details, see [Importing Profile Data](https://gitcode.com/Ascend/msinsight/blob/26.3.0/docs/en/user_guide/basic_operations.md#importing-data) in the MindStudio Insight User Guide. <a id="import-data"></a>
 2. View the operator instruction pipeline chart.
 
     It can be found that the MTE2 pipeline does not execute the transfer instruction during VADD computation, making it the performance bottleneck of the operator. To optimize operator performance, the transfer efficiency of the MTE2 pipeline needs to be improved.
@@ -17,10 +17,10 @@ This section demonstrates how to use the instruction pipeline charts of the msOp
 
 3. Enable the double buffer mechanism of Ascend C operators to improve the MTE2 transfer efficiency.
 
-    For example, in the sample operator kernel function, you can enable double buffering by changing the second parameter (`BUFFER_NUM`) of `InitBuffer` in `TPipe` from 1 to 2. For details about `InitBuffer`, see **Base API** > **Memory Management and Synchronization Control** > **TPipe** > [InitBuffer](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/900/API/ascendcopapi/atlasascendc_api_07_0110.html) in the *Ascend C Operator Development API*.
+    For example, in the sample operator kernel function, you can enable double buffering by changing the second parameter (`BUFFER_NUM`) of `InitBuffer` in `TPipe` from 1 to 2. For details about `InitBuffer`, see **Base API** > **Memory Management and Synchronization Control** > **TPipe** > [InitBuffer](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/api/SIMD-API/basic_api/resource_management/TBufPool/InitBuffer.md) in the Ascend C Operator Development API.
 
-    ```shell
-    constexpr int32_t BUFFER_NUM = 2;        # Tensor num for each queue
+    ```cpp
+    constexpr int32_t BUFFER_NUM = 2;        // Tensor num for each queue
     ...
     pipe.InitBuffer(inQueueY, BUFFER_NUM, 1024 * sizeof(half));
     ...
@@ -34,7 +34,7 @@ This section demonstrates how to use the instruction pipeline charts of the msOp
 
 ## C API SIMD VF Pipeline Diagnostics Case
 
-[sample_simd_vf_double_buffer](../../../example/sample_simd_vf_double_buffer/README.md) provides a SIMD VF pipeline diagnostics case on `dav-3510` that is numerically correct but has performance flaws, including `[16,8192]` half, single-core operator, input/golden generation, accuracy verification, and data contract tests. The project provides only the implementation to be diagnosed and can serve as input for the msagent bubble analysis Skill, forming optimization suggestions from the current simulation instructions, synchronization, and source code and verifying them through minimal experiments.
+[sample_simd_vf_double_buffer](../../../example/sample_simd_vf_double_buffer/README.md) provides a SIMD VF pipeline diagnostics case on `dav-3510` that is numerically correct but has performance flaws, including [16,8192] half, single-core operator, input/golden generation, accuracy verification, and data contract tests. The project provides only the implementation to be diagnosed and can serve as input for the msAgent bubble analysis Skill, forming optimization suggestions from the current simulation instructions, synchronization, and source code and verifying them through minimal experiments.
 
 This project uses `__simd_vf__` and is independent of the TPipe/TQue VectorAdd case in `example/sample_double_buffer`. It does not represent SIMT or full-product verification. For build, data, and analysis steps, see the case README.
 
@@ -46,7 +46,7 @@ This section demonstrates how to use the msOpProf tool and the msTX APIs to impl
 
 **Preparations**
 
-Prepare the operator project and add msTX extended APIs to the operator code to define the range for range-level replay. For details, see [msTX Extended Functions](../user_guide/extended_functions.md#mstx-extended-functions) and the [MindStudio msTX API Reference](https://gitcode.com/Ascend/mstx/blob/26.1.0/docs/en/api_reference/README.md).
+Prepare the operator project and add msTX extended APIs to the operator code to define the range for range-level replay. For details, see [msTX Extended Functions](../user_guide/extended_functions.md#mstx-extended-functions) and the [MindStudio msTX API Reference](https://gitcode.com/Ascend/mstx/blob/26.3.0/docs/en/api_reference/README.md).
 
 > [!NOTE]
 >
@@ -95,7 +95,7 @@ mstx.range_end(range2_id)
     1. Run the following command to enable a single msTX API range. The following command performs range-level replay for `range1`.
 
         ```shell
-        msprof op --replay-mode=range --mstx=true --mstx-include="range1" --launch-count=10 python3 test.py
+        msopprof --replay-mode=range --mstx=true --mstx-include="range1" --launch-count=10 python3 test.py
         ```
 
     2. The tool generates the tuning data of the `Sub` and `Mul` operators, and the L2 cache information between the two operators is retained. For details about the profile files, see [Table 2 msopprof files](../user_guide/msopprof_user_guide.md#usage-description).
@@ -118,10 +118,10 @@ mstx.range_end(range2_id)
     1. Run the following command to enable all msTX APIs:
 
         ```shell
-        msprof op --replay-mode=range --mstx=true --launch-count=10 python3 test.py
+        msopprof --replay-mode=range --mstx=true --launch-count=10 python3 test.py
         ```
 
-    2. The tool executes range-level replay for `range1` and `range2` sequentially, generating tuning data for `Sub`, `Mul`, `Div`, `Abs`, and `Add` operators. The L2 cache information during each replay is retained, but the L2 cache information during two replays is independent of each other. However, because `range2` and `range3` overlap, only the first range takes effect, and `range3` is invalid. For details about the profile files, see [Table 2 msopprof files](../user_guide/msopprof_user_guide.md#usage-description).
+    2. The tool executes range-level replay for `range1` and `range2` sequentially, generating tuning data for `Sub`, `Mul`, `RealDiv`, `Abs`, and `Add` operators. The L2 cache information during each replay is retained, but the L2 cache information of the two replays is independent. However, because `range2` and `range3` overlap, only the first range takes effect, and `range3` is invalid. For details about the profile files, see [Table 4 msOpProf mode files](../user_guide/msopprof_user_guide.md#usage-description).
 
         ```tex
         OPPROF_{timestamp}_XXX

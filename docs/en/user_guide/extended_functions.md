@@ -2,7 +2,7 @@
 
 ## JSON Configuration File Description
 
-Write the JSON file for operator definition. For details about the parameters, see [Table 1 Parameters in the JSON file](#Parameters_in_the_JSON_file) and [Table 2 test_cases_parameters](#test_cases_parameters).
+Write the JSON file for operator definition. For details about the parameters, see [Table 1 Parameters in the JSON file](#Parameters_in_the_JSON_file) and [Table 2 test_cases parameters](#test_cases_parameters).
 
 For example, the JSON configuration file is named `add_test.json`. Developers can modify test data and other configuration parameters based on this template.
 
@@ -260,7 +260,7 @@ For example, the JSON configuration file is named `add_test.json`. Developers ca
 
 **msTX API Overview**
 
-MindStudio provides the msTX profiling API, which enables users to embed custom markers within their applications. These markers allow for the precise identification of critical code segments during performance analysis. For details, see [**Table 1** C/C++ msTX API list](#c-mstx-api-list) and [**Table 2** Python msTX API list](#python-mstx-api-list). For further details about the API usage, see [MindStudio Tools Extension Library API Reference](https://gitcode.com/Ascend/mstx/blob/master/docs/en/api_reference/README.md).
+MindStudio provides the msTX profiling API, which enables users to embed custom markers within their applications. These markers allow for the precise identification of critical code segments during performance analysis. For details, see [**Table 1** C/C++ msTX API list](#c-mstx-api-list) and [**Table 2** Python msTX API list](#python-mstx-api-list). For further details about the API usage, see [MindStudio Tools Extension Library API Reference](https://gitcode.com/Ascend/mstx/blob/26.3.0/docs/en/api_reference/README.md).
 
 **Table 1** C/C++ msTX API list<a id="c-mstx-api-list"></a>
 
@@ -279,7 +279,7 @@ MindStudio provides the msTX profiling API, which enables users to embed custom 
 **msTX API Usage**
 
 - msOpProf allows users to use the msTX API to tune specific operators, customize the start time and end time of the code segment or specified key functions, identify key functions or computing APIs, and quickly demarcate performance issues.
-- The msTX API is disabled by default. If the msTX API is called in the application, the msTX instrumentation function is enabled based on the actual application scenario. For example, the `--mstx=true` flag enables msTX APIs within the user program, while `--mstx-include` can be used to target specific msTX APIs. For detailed usage, refer to the `--mstx` and `--mstx-include` parameters in the "Command Reference" sections of the [msopprof User Guide](./msopprof_user_guide.md#command-reference) and the [msopprof Simulator Mode User Guide](./msopprof_simulator_user_guide.md#command-reference).
+- The msTX API is disabled by default. If the msTX API is called in the application, the msTX instrumentation function is enabled based on the actual application scenario. For example, the `--mstx=true` flag enables msTX APIs within the user program, while `--mstx-include` can be used to target specific msTX APIs. For detailed usage, refer to the `--mstx` and `--mstx-include` parameters in the "Command Reference" sections of the [msOpProf Mode User Guide](./msopprof_user_guide.md#command-reference) and the [msOpProf Simulator Mode User Guide](./msopprof_simulator_user_guide.md#command-reference).
 - The msTX API can be used via library files or header files. An implementation example can be found at this [sample](https://gitcode.com/cann/cann-learning-hub/tree/8.5.0/tutorials/ascendc_operator_development/03_intermediate_vector_operator_development/src/custom_op_04):
 
     > [!NOTE]
@@ -288,7 +288,7 @@ MindStudio provides the msTX profiling API, which enables users to embed custom 
 
     - Add the `libms_tools_ext.so` library file located at `${INSTALL_DIR}/lib64/libms_tools_ext.so` to the `CMakeLists.txt` file at `${git_clone_path}/cann-learning-hub/tutorials/ascendc_operator_development/03_intermediate_vector_operator_development/src/custom_op_04/test/CMakeLists.txt`.
 
-        ```shell
+        ```cmake
         # Header path
         include_directories(
              ...
@@ -304,7 +304,7 @@ MindStudio provides the msTX profiling API, which enables users to embed custom 
 
     - In the `main.cpp` file at `${git_clone_path}/cann-learning-hub/tutorials/ascendc_operator_development/03_intermediate_vector_operator_development/src/custom_op_04/test/main.cpp`, compile and link the user program with the `dl` library. The corresponding header file `ms_tools_ext.h` is located at `${INSTALL_DIR}/include/mstx`.
 
-        ```shell
+        ```cpp
         ...
         #include "mstx/ms_tools_ext.h"
         ...

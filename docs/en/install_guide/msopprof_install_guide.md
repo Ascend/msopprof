@@ -6,7 +6,7 @@
 
 This tool is integrated into CANN. If CANN is already installed and the tool does not need to be updated, you can use it directly without following the installation procedure described in this document.
 
-If CANN is not installed in your environment, see [CANN Quick Installation](https://www.hiascend.com/cann/download) to install the Ascend NPU driver and CANN software (including the Toolkit and Ops packages), and configure the environment variables.
+If CANN is not installed in your environment, see [CANN Quick Installation](https://www.hiascend.com/en/cann/download) to install the Ascend NPU driver and CANN software (including the Toolkit and Ops packages), and configure the environment variables.
 
 To upgrade this tool separately or use the latest version, use the following three installation methods: [Online Installation](#21-online-installation), [Offline Installation](#22-offline-installation), and [Source Code Installation](#23-source-code-installation).
 
@@ -14,11 +14,11 @@ To upgrade this tool separately or use the latest version, use the following thr
 
 ### 2.1 Online Installation
 
-If your device has Internet access, you can use a single command to automatically download and install the tool. Visit the MindStudio [download](https://www.hiascend.com/developer/software/mindstudio/download) page on the Ascend community, select the corresponding CANN version, choose **Online Installation** as the installation method, and the system guides you through the remaining steps.
+If your device has Internet access, you can use a single command to automatically download and install the tool. Visit the MindStudio [download](https://www.hiascend.com/en/developer/software/mindstudio/download) page on the Ascend community, select the corresponding CANN version, choose **Online Installation** as the installation method, and the system guides you through the remaining steps.
 
 ### 2.2 Offline Installation
 
-For devices in an intranet or other environments without Internet access, first download the complete offline installation package on a machine with Internet access, then transfer it to the target device for installation. Visit the MindStudio [download](https://www.hiascend.com/developer/software/mindstudio/download) page on the Ascend community, select the corresponding CANN version, choose **Offline Installation** as the installation method, and obtain the installation package and instructions.
+For devices in an intranet or other environments without Internet access, first download the complete offline installation package on a machine with Internet access, then transfer it to the target device for installation. Visit the MindStudio [download](https://www.hiascend.com/en/developer/software/mindstudio/download) page on the Ascend community, select the corresponding CANN version, choose **Offline Installation** as the installation method, and obtain the installation package and instructions.
 
 ### 2.3 Source Code Installation
 
@@ -28,12 +28,12 @@ To use the latest code features or modify the source code to enhance functions, 
 
 All source code compilation uses the standard MindStudio build environment.
 
-- For daily development or when you use a released image, refer to the [MindStudio Tool Development Environment Installation Guide](https://gitcode.com/Ascend/msot/blob/master/docs/en/common/dev_env_setup.md).
-- If you need to reproduce the environment from a base operating system, or to perform source code build verification or unit test verification, you must refer to the [MindStudio Unified Build Image Creation Guide](https://gitcode.com/Ascend/msot/blob/master/docs/en/common/docker_image_build_guide.md) to build the environment image on site from the openEuler base image.
+- For daily development or when you use a released image, refer to the [MindStudio Tool Development Environment Installation Guide](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/common/dev_env_setup.md).
+- If you need to reproduce the environment from a base operating system, or to perform source code build verification or unit test verification, you must refer to the [MindStudio Unified Build Image Creation Guide](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/common/docker_image_build_guide.md) to build the environment image on site from the openEuler base image.
 
-The source code compilation and unit test commands later in this document all run in the container of the specified image or of the environment image built on site. The CANN software package version, the GCC version, and the Python version are subject to the *Unified Build Image Creation Guide*, and this repository does not maintain them separately.
+The source code compilation and unit test commands later in this document all run in the container of the specified image or of the environment image built on site. The CANN software package version, the GCC version, and the Python version are subject to the Unified Build Image Creation Guide, and this repository does not maintain them separately.
 
-After the image is built, you must use the `ctr_in.py` command provided in Chapter 7 of the *Unified Build Image Creation Guide* to start and enter the container in an interactive terminal. Do not use a plain `docker run` to create a container, and do not use `docker exec <container_name> bash -c '<command>'` to replace the interactive environment. Otherwise, the initialization of the Python, GCC, and CANN environments may be skipped.
+After the image is built, you must use the `ctr_in.py` command provided in Chapter 7 of the Unified Build Image Creation Guide to start and enter the container in an interactive terminal. Do not use a plain `docker run` to create a container, and do not use `docker exec <container_name> bash -c '<command>'` to replace the interactive environment. Otherwise, the initialization of the Python, GCC, and CANN environments may be skipped.
 
 After you enter the interactive container shell opened by `ctr_in.py`, run the following command to clone this repository:
 
