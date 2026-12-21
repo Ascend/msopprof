@@ -40,15 +40,15 @@
 
 该工程使用 `__simd_vf__`，与 `example/sample_double_buffer` 的TPipe/TQue VectorAdd案例独立，不代表SIMT或全产品验证；构建、数据和分析步骤见案例README。
 
-## 配合mstx接口实现范围级重放
+## 配合msTX接口实现范围级重放
 
 **概述**
 
-展示如何使用msOpProf工具配合mstx接口实现范围级重放，以保留算子执行时上下文的L2 Cache信息。
+展示如何使用msOpProf工具配合msTX接口实现范围级重放，以保留算子执行时上下文的L2 Cache信息。
 
 **前期准备**
 
-准备算子工程，并在算子代码中添加mstx扩展接口确定范围级重放的范围，具体请参见[mstx扩展功能](../user_guide/extended_functions.md#mstx扩展功能)和《[MindStudio mstx API参考](https://gitcode.com/Ascend/mstx/blob/26.2.0/docs/zh/api_reference/README.md)》。
+准备算子工程，并在算子代码中添加msTX扩展接口确定范围级重放的范围，具体请参见[msTX扩展功能](../user_guide/extended_functions.md#mstx扩展功能)和《[MindStudio mstx API参考](https://gitcode.com/Ascend/mstx/blob/master/docs/zh/api_reference/README.md)》。
 
 > [!NOTE]
 >
@@ -67,7 +67,7 @@
 
 **调用示例**
 
-以Python API接口方式（test.py文件）为例，说明msOpProf工具如何配合mstx接口实现范围级重放。
+以Python API接口方式（test.py文件）为例，说明msOpProf工具如何配合msTX接口实现范围级重放。
 
 ```python
 import mstx

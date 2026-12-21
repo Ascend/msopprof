@@ -33,7 +33,7 @@ Kernel直调场景，详细信息可参考《Ascend C算子开发指南》中“
     >
     > 本示例中可执行文件的名称（add）仅为示例，具体以当前工程中用户实际编译的脚本为准。
 
-2. 使用如下命令完成msopprof上板性能数据和精细化调优数据的采集，也可参考[msopprof模式命令](https://gitcode.com/Ascend/msopprof/blob/master/docs/zh/user_guide/msopprof_user_guide.md#命令参考)指定其他命令参数。
+2. 使用如下命令完成msOpProf上板性能数据和精细化调优数据的采集，也可参考[msopprof模式命令](https://gitcode.com/Ascend/msopprof/blob/master/docs/zh/user_guide/msopprof_user_guide.md#命令参考)指定其他命令参数。
 
     ```shell
     msopprof add
@@ -109,7 +109,7 @@ Kernel直调场景，详细信息可参考《Ascend C算子开发指南》中“
     cmake .. && make -j
     ```
 
-3. 使用如下命令完成msopprof上板性能数据和精细化调优数据的采集。
+3. 使用如下命令完成msOpProf上板性能数据和精细化调优数据的采集。
 
     ```shell
     msopprof execute_add_op
@@ -174,7 +174,7 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
     add_kernel[8, 1, 1](res, z, z)
     ```
 
-2. 使用如下命令完成msopprof上板性能数据和精细化调优数据的采集。
+2. 使用如下命令完成msOpProf上板性能数据和精细化调优数据的采集。
 
     ```shell
     msopprof python3 test_add.py
@@ -218,7 +218,7 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
     bash scripts/build.sh 00_basic_matmul
     ```
 
-2. 使用如下命令完成msopprof上板性能数据和精细化调优数据的采集。
+2. 使用如下命令完成msOpProf上板性能数据和精细化调优数据的采集。
 
     ```shell
     # 切换至编译产物目录
@@ -352,7 +352,7 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
 
     ```
 
-2. 使用如下命令完成msopprof上板性能数据和精细化调优数据的采集。
+2. 使用如下命令完成msOpProf上板性能数据和精细化调优数据的采集。
 
     ```shell
     msopprof python3 catlass_dsl_matmul.py
@@ -402,5 +402,5 @@ PyTorch框架算子调用场景下，进行性能数据采集的操作步骤与[
     msopprof --output=$HOME/projects/output $HOME/projects/MyApp blockdim 1   # --output为可选参数,$HOME/projects/MyApp为使用的app,blockdim 1为用户app的可选参数
     ```
 
-3. 生成以下目录结构和性能数据文件，具体请参见[msopprof模式用户指南](../user_guide/msopprof_user_guide.md)。
-4. 将trace.json或visualize\_data.bin文件导入MindStudio Insight工具进行可视化呈现，具体请参见msopprof模式用户指南中的[计算内存热力图](../user_guide/msopprof_user_guide.md#计算内存热力图)、[通算流水图](../user_guide/msopprof_user_guide.md#通算流水图)和[Roofline瓶颈分析图](../user_guide/msopprof_user_guide.md#roofline瓶颈分析图)。
+3. 生成以下目录结构和性能数据文件，具体请参见[msOpProf模式用户指南](../user_guide/msopprof_user_guide.md)。
+4. 将trace.json或visualize\_data.bin文件导入MindStudio Insight工具进行可视化呈现，具体请参见msOpProf模式用户指南中的[计算内存热力图](../user_guide/msopprof_user_guide.md#计算内存热力图)、[通算流水图](../user_guide/msopprof_user_guide.md#通算流水图)和[Roofline瓶颈分析图](../user_guide/msopprof_user_guide.md#roofline瓶颈分析图)。

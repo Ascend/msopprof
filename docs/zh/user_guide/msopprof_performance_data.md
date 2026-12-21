@@ -1,6 +1,6 @@
 # msOpProf模式性能数据
 
-本文档介绍msopprof模式采集的算子性能数据，逐项说明ArithmeticUtilization、L2Cache、Memory、MemoryUB、PipeUtilization、ResourceConflictRatio等csv文件的字段含义与优化建议，适用于基于msopprof数据进行算子性能分析的开发者。
+本文档介绍msOpProf模式采集的算子性能数据，逐项说明ArithmeticUtilization、L2Cache、Memory、MemoryUB、PipeUtilization、ResourceConflictRatio等csv文件的字段含义与优化建议，适用于基于msopprof数据进行算子性能分析的开发者。
 
 ## ArithmeticUtilization（Cube及Vector类型指令耗时和占比）
 
@@ -98,10 +98,10 @@ ArithmeticUtilization.csv记录Cube及Vector类型指令的cycle占比数据，�
 |aiv_vec_ratio|代表Vec单元指令的cycle数在total cycle数中的占用比。|
 |aiv_vec_vf_ratio|代表Vec vf类型指令的cycle数在total cycle数中的占用比。|
 |aiv_vec_sfu_ratio|代表Vec sfu类型指令的cycle数在total cycle数中的占用比。|
-|aiv_vec_simt_vf_ratio|代表Vec simt vf类型指令的cycle数在total cycle数中的占用比。|
+|aiv_vec_simt_vf_ratio|代表Vec SIMT VF类型指令的cycle数在total cycle数中的占用比。|
 <!-- end id3 -->
 
-## L2Cache（L2 Cache命中率）
+## L2 Cache（L2 Cache命中率）
 
 L2Cache.csv记录L2 Cache命中率数据，该命中率主要影响MTE2（Memory Transfer Engine 2，数据搬入单元）的数据搬入效率，因此建议合理规划数据搬运逻辑，提高命中率。详情介绍请参见下表中的字段说明。
 
@@ -336,12 +336,12 @@ L0A/L0B/L0C采集内存读写带宽速率数据MemoryL0.csv。详情介绍请参
 |aic_total_cycles|该Task被分配到每个AI Cube Core计算单元上后，每个AI Cube Core计算单元上的执行的cycle总数。|
 |aiv_time(us)|该Task被分配到每个AI Vector Core计算单元上后，每个AI Vector Core计算单元上的执行时间，单位us。|
 |aiv_total_cycles|该Task被分配到每个AI Vector Core计算单元上后，每个AI Vector Core计算单元上的执行的cycle总数。|
-|aic_l0a_read_bw(GB/s)|代表本算子中l0a读取其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
-|aic_l0a_write_bw(GB/s)|代表本算子中l0a写入其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
-|aic_l0b_read_bw(GB/s)|代表本算子中l0b读取其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
-|aic_l0b_write_bw(GB/s)|代表本算子中l0b写入其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
-|aic_l0c_read_bw_cube(GB/s)|代表Cube从l0c读取的数据量对应total cycle的带宽速率，单位GB/s。|
-|aic_l0c_write_bw_cube(GB/s)|代表Cube向l0c写入的数据量对应total cycle的带宽速率，单位GB/s。|
+|aic_l0a_read_bw(GB/s)|代表本算子中L0A读取其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
+|aic_l0a_write_bw(GB/s)|代表本算子中L0A写入其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
+|aic_l0b_read_bw(GB/s)|代表本算子中L0B读取其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
+|aic_l0b_write_bw(GB/s)|代表本算子中L0B写入其他所有单元数据时，对应的total cycle的带宽速率，单位GB/s。|
+|aic_l0c_read_bw_cube(GB/s)|代表Cube从L0C读取的数据量对应total cycle的带宽速率，单位GB/s。|
+|aic_l0c_write_bw_cube(GB/s)|代表Cube向L0C写入的数据量对应total cycle的带宽速率，单位GB/s。|
 <!-- end id10 -->
 
 <!-- npu="310p" id11 -->
@@ -371,7 +371,7 @@ L0A/L0B/L0C采集内存读写带宽速率数据MemoryL0.csv。详情介绍请参
 
 ## MemoryUB（UB读写带宽速率）
 
-MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请参见下表中的字段说明。
+MTE/Vector/Scalar采集UB读写带宽速率数据MemoryUB.csv。详情介绍请参见下表中的字段说明。
 
 单位GB/s表示每秒传输1GB的数据量。
 
@@ -534,7 +534,7 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 |ai*_mte3_time(us)|代表MTE3类型指令（AI Core->GM搬运类指令）耗时。|
 |ai*_mte3_ratio|代表MTE3类型指令（AI Core->GM搬运类指令）的cycle数在total cycle数中的占用比。|
 |ai*_icache_miss_rate|代表ICache缺失率，即未命中instruction的L1 cache，数值越小越好。|
-|aic_mte3_active_bw(GB/s)|代表MTE3类型指令（AI Core->DDR CUBE搬运类指令）数据量对应active cycle的活跃带宽。|
+|aic_mte3_active_bw(GB/s)|代表MTE3类型指令（AI Core->DDR Cube搬运类指令）数据量对应active cycle的活跃带宽。|
 |aiv_mte3_active_bw(GB/s)|代表MTE3类型指令（AI Core->DDR AIV搬运类指令）数据量对应active cycle的活跃带宽。|
 |aic_fixpipe_active_bw(GB/s)|代表fixpipe类型指令（L0C->OUT/L1搬运类指令）数据量对应active cycle的活跃带宽。|
 |aiv_mte2_active_bw(GB/s)|代表MTE2类型指令（DDR->AI Core AIV搬运类指令）数据量对应active cycle的活跃带宽。|
@@ -606,7 +606,7 @@ MTE/Vector/Scalar采集ub读写带宽速率数据MemoryUB.csv。详情介绍请�
 |ai*_mte3_time(us)|代表MTE3类型指令（AI Core->GM搬运类指令）耗时。|
 |ai*_mte3_ratio|代表MTE3类型指令（AI Core->GM搬运类指令）的cycle数在total cycle数中的占用比。|
 |ai*_icache_miss_rate|代表ICache缺失率，即未命中instruction的L1 cache，数值越小越好。|
- |aic_mte3_active_bw(GB/s)|代表MTE3类型指令（AI Core->DDR CUBE搬运类指令）的活跃带宽。|
+ |aic_mte3_active_bw(GB/s)|代表MTE3类型指令（AI Core->DDR Cube搬运类指令）的活跃带宽。|
  |aiv_mte3_active_bw(GB/s)|代表MTE3类型指令（AI Core->DDR AIV搬运类指令）的活跃带宽。|
  |aic_fixpipe_active_bw(GB/s)|代表fixpipe类型指令（L0C->OUT/L1搬运类指令）的活跃带宽。|
  |aiv_mte2_active_bw(GB/s)|代表MTE2类型指令（DDR->AI Core AIV搬运类指令）的活跃带宽。|

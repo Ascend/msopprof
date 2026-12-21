@@ -2,9 +2,9 @@
 
 ## 简介
 
-MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析运行在AI处理器上算子的关键性能指标，用户可根据输出的性能数据，快速定位算子的软、硬件性能瓶颈，提升算子性能的分析效率。
+MindStudio Ops Profiler（算子调优工具，msOpProf）用于采集和分析运行在AI处理器上的算子的关键性能指标，用户可根据输出的性能数据，快速定位算子的软、硬件性能瓶颈，提升算子性能的分析效率。
 
-当前支持基于上板（msopprof）或[仿真（msopprof simulator）](./msopprof_simulator_user_guide.md)运行模式和不同文件形式（可执行文件或算子二进制.o文件）进行性能数据的采集和自动解析。
+当前支持基于上板（msOpProf）或[仿真（msopprof simulator）](./msopprof_simulator_user_guide.md)运行模式和不同文件形式（可执行文件或算子二进制.o文件）进行性能数据的采集和自动解析。
 
 - 上板模式：在真实Ascend硬件设备上运行，采集精准的性能数据，适用于生产环境调优与问题定位。
 - 仿真模式：基于CPU模拟NPU行为，无需硬件即可完成初步验证，适合开发调试与流程测试。
@@ -80,20 +80,20 @@ msopprof --output=$HOME/projects/output $HOME/projects/MyApp/out/main blockdim 1
 |可选参数|描述|是否必选|
 |------|-------|-------|
 |--application|建议使用**msopprof [msOpProf 参数] ./app**进行拉取，其中app为指定的可执行文件，如果app未指定路径，默认为使用当前路径。<br>使用./app时，需将msOpProf的相关参数添加到./app前，以确保相关功能生效。<br>当前与./app [arguments]兼容，后期将统一优化为./app [arguments]。|是，指定的可执行文件和--config二选一|
-|--config|配置为输入算子编译得到的二进制文件*.o，可配置为绝对路径或者相对路径。具体可参考[json配置文件说明](./extended_functions.md#json配置文件说明)。<br>进行算子调优之前，可通过以下两种方式获取算子二进制*.o文件。<ul><li>参考《Ascend C算子开发指南》中的“[基于样例工程完成核函数（Kernel）直调](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/zh/guide/programming_guide/appendix/kernel_direct_call_from_sample.md)”章节中的“修改并执行一键式编译运行脚本”，获取NPU侧可执行文件，并需要用户自行从可执行文件中提取*.o文件。</li><li>参考[算子编译部署](https://gitcode.com/Ascend/msopgen/blob/master/docs/zh/user_guide/msopgen_user_guide.md#%E7%AE%97%E5%AD%90%E7%BC%96%E8%AF%91%E9%83%A8%E7%BD%B2)，算子编译时会自动生成*.o文件。</li></ul>需确保群组和其他组的用户不具备--config指定的json文件及上一级目录的写入权限。同时，需要确保json文件的上一级目录属主为当前用户。|是，指定的可执行文件和--config二选一|
+|--config|配置为输入算子编译得到的二进制文件*.o，可配置为绝对路径或者相对路径。具体可参考[json配置文件说明](./extended_functions.md#json配置文件说明)。<br>进行算子调优之前，可通过以下两种方式获取算子二进制*.o文件。<ul><li>参考《Ascend C算子开发指南》中的“[基于样例工程完成核函数（Kernel）直调](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/programug/Ascendcopdevg/docs/zh/guide/programming_guide/appendix/kernel_direct_call_from_sample.md)”章节中的“修改并执行一键式编译运行脚本”，获取NPU侧可执行文件，并需要用户自行从可执行文件中提取*.o文件。</li><li>参考[算子编译部署](https://gitcode.com/Ascend/msopgen/blob/master/docs/zh/user_guide/msopgen_user_guide.md#%E7%AE%97%E5%AD%90%E7%BC%96%E8%AF%91%E9%83%A8%E7%BD%B2)，算子编译时会自动生成*.o文件。</li></ul>需确保群组和其他组的用户不具备--config指定的JSON文件及上一级目录的写入权限。同时，需要确保JSON文件的上一级目录属主为当前用户。|是，指定的可执行文件和--config二选一|
 |--kernel-name|指定要采集的算子名称，支持使用算子名前缀进行模糊匹配。如果不指定，则只对程序运行过程中调度的第一个算子进行采集。<br>注意事项：<li>需与--application配合使用，限制长度为1024，仅支持A-Za-z0-9_\*中的一个或多个字符（其中 \* 为通配符，匹配任意长度字符）。</li><li>需要采集多个算子时，支持使用符号“\|”进行拼接。例如，--kernel-name="add\|abs"表示采集前缀名为add和abs的算子。</li><li>具体采集的算子数量由--launch-count参数值决定。</li><li>若与`--kernel-id`同时开启，以`--kernel-id`为准，`--kernel-name`不生效。</li>|否|
 |--kernel-id|按 `[deviceId]:[streamId]:[kernelPattern]:[matchOrdinal]` 四元组精确筛选待采集算子，任意字段可留空表示通配，其中 `matchOrdinal` 从 `1` 开始计数。<br>注意事项：<ul><li>仅支持上板场景下配合 `--application` 与 `--replay-mode=kernel` 使用。</li><li>配合 `--launch-skip-before-match` 使用时，先跳过前 N 个算子，再对后续算子执行 `--kernel-id` 匹配与 `matchOrdinal` 计数。</li><li>支持使用符号“\|”拼接多条筛选规则，例如 `--kernel-id="0:3:add*:2\|0:5:mul:1"`。</li><li>具体采集数量受 `--launch-count` 限制，按实际命中采集。</li><li>若与 `--kernel-name` 同时开启，以 `--kernel-id` 为准，`--kernel-name` 不生效并输出告警提示。</li></ul>|否|
 |--launch-count|设置可以采集算子的最大数量，默认值为1，取值范围为1~5000之间的整数。|否|
-|--launch-skip-before-match|用于设置不需要采集数据的算子数量，从第一个算子开始到指定数目的算子不进行采集，仅对指定数目之后的算子开始采集。<br>注意事项：<ul><li>无论--launch-skip-before-match参数是否命中kernel-name中指定的算子，该项的计数都会增加，且不采集该算子。</li><li>此参数的取值范围为0~1000之间的整数。</li></ul>|否|
-|--aic-metrics|使能算子性能指标的采集能力。<ul><li>使能算子性能指标的采集能力（ArithmeticUtilization、L2Cache、Memory、MemoryL0、MemoryUB、PipeUtilization、ResourceConflictRatio和Default），可选其中的一项或多项性能指标，选多项时用英文逗号隔开，例如：`--aic-metrics=Memory,MemoryL0`。</li><li>默认使能**Default**，采集以下性能指标（ArithmeticUtilization、L2Cache、Memory、MemoryL0、MemoryUB、PipeUtilization、ResourceConflictRatio）。例如：`--aic-metrics=Default`。</li><li>使能算子Kernel侧指定代码段范围内的性能指标采集（KernelScale）。<br>KernelScale可对算子Kernel侧指定代码段范围进行调优。需先配置--aic-metrics=KernelScale，然后选其中的一项或多项算子性能指标，选多项时用英文逗号隔开，例如：`--aic-metrics=KernelScale,Memory,MemoryL0`。<br>默认选择全部算子性能指标进行采集，例如：`--aic-metrics=KernelScale`。<br>指定代码段范围时，需要在算子Kernel侧对应的代码段前后进行设置，具体设置请参见《Ascend C算子开发接口》的“调试接口”章节的[MetricsProfStart](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/api/SIMD-API/%E5%9F%BA%E7%A1%80API/%E8%B0%83%E8%AF%95%E6%8E%A5%E5%8F%A3/%E6%80%A7%E8%83%BD%E7%BB%9F%E8%AE%A1/MetricsProfStart.md)和[MetricsProfStop](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/api/SIMD-API/%E5%9F%BA%E7%A1%80API/%E8%B0%83%E8%AF%95%E6%8E%A5%E5%8F%A3/%E6%80%A7%E8%83%BD%E7%BB%9F%E8%AE%A1/MetricsProfStop.md)接口。<br>仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。</li><li>Roofline：使能生成Roofline瓶颈分析图，并通过MindStudio Insight进行可视化呈现，例如：`--aic-metrics=Roofline`。具体请参见[Roofline瓶颈分析图](#roofline瓶颈分析图)。Roofline与Default已绑定，使能Roofline即同时启用了Roofline和Default模式。</li><li>TimelineDetail：使能采集上板运行数据的同时，生成仿真指令流水图和仿真代码热点图，进行可视化呈现，例如：`--aic-metrics=TimelineDetail`。具体呈现内容请参见[仿真指令流水图](./msopprof_simulator_user_guide.md#指令流水图)和[仿真代码热点图](./msopprof_simulator_user_guide.md#算子代码热点图)。<br>若要使能此功能，需要参考[使用前准备](#使用前准备)进行配置。<br>仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。<br>此功能仅支持第三方框架算子调用：PyTorch框架的场景且内部使用单算子API方式调起算子的场景。<br>此功能不支持采集二级指针类算子，Triton算子及通算融合类算子，不支持整网非 `aclgraph` 多流场景，且不支持与--replay-mode=application/range同时使能。<br>若要生成csv文件或展示计算内存热力图，拉起算子时，需使能Default，示例如下：`msopprof --aic-metrics=TimelineDetail,Default`</li><li>PipeTimeline：使能生成pipe流水图，能够直观看到算子各个Pipe的运行情况。例如：`--aic-metrics=PipeTimeline`。<br>具体呈现内容请参见[Pipe流水图](#pipe流水图)。<br>不支持PipeTimeline和InstrTimeline同时使能。<br>该功能支持Ascend 950PR&950DT和Ascend 960系列产品。Ascend 960不支持`--replay-mode=range`。</li><li>InstrTimeline：使能生成上板指令流水图，直观展示每条指令的实际运行耗时，包含VECTOR/MTE1/MTE2/MTE3/CUBE/FIXP通路。例如：`--aic-metrics=InstrTimeline`。<br>配合参数`--instr-timeline-pipe`可以只采集指定pipe的流水，支持的pipe如下：cube、fixp、vector、mte1、mte2、mte3。例如`--aic-metrics=InstrTimeline --instr-timeline-pipe="mte1\|vector"`。<br>若需要每条指令展示指令PC及调用栈信息，需在编译算子时添加`-g`编译选项。<br>具体呈现内容请参见[指令流水图](#指令流水图)。<br>不支持PipeTimeline和InstrTimeline同时使能。<br>该功能支持Ascend 950PR&950DT和Ascend 960系列产品。Ascend 960不支持`--replay-mode=range`。</li><li>Occupancy：使能生成核间负载分析图，并通过MindStudio Insight进行可视化呈现，例如：`--aic-metrics=Occupancy`。具体请参见[核间负载分析图](#详情界面1)。<br>各物理核之间，会针对耗时、数据吞吐量及Cache命中率分别进行对比，采用z-score+sigmoid对负载数据进行归一化处理，并以0.6作为阈值判断核心负载是否处于均衡状态，命令行界面会给出相应的调优建议。<br>仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。</li><li>MemoryDetail：例如：`--aic-metrics=MemoryDetail`。</li><ul><li>使能该命令后，会开启L2 Cache相关功能（[计算负载分析图](#计算内存热力图)中的L2 Cache-L0A/L0B连线，[Cache热力图](#cache热力图)、[算子代码热点图](#算子代码热点图)中的L2 Cache命中率以及与GM有关的数据搬运量）。</li></ul><ul><li>使能MemoryDetail时，会在内存负载分析图中展示AI Core上Cube单元中MTE1和MTE2的活跃带宽。若MemoryDetail失败，则内存负载分析图中相应栏位会展示为NA，PipeUtilization（计算单元和搬运单元耗时占比）中不展示aic_mte1_active_bw(GB/s)和aic_mte2_active_bw(GB/s)。在使用Ascend 950PR&950DT系列产品场景下，参数不开启仍会显示aic_mte1_active_bw(GB/s)和aic_mte2_active_bw(GB/s)。<br>不支持与`--replay-mode=range`同时使能。<br>MemoryDetail与Default已绑定，使能MemoryDetail即同时启用了MemoryDetail和Default模式。<br>仅Atlas A3系列产品、Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。</li></ul><li>BasicInfo：使能基础信息采集，仅落盘算子基础信息，例如：`--aic-metrics=BasicInfo`，具体落盘内容请参考[OpBasicInfo（算子基础信息）](./msopprof_performance_data.md#opbasicinfo算子基础信息)。</li><li>Source：使能算子代码热点图，例如：`--aic-metrics=Source`。具体请参见[算子代码热点图](#算子代码热点图)。<br>若需要查看代码调用栈，需在编译算子时添加`-g`编译选项，具体操作请参见[编译选项需添加-g](./msopprof_simulator_user_guide.md#工具使用)。<br>不支持与`--replay-mode=range`同时使能。<br>仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。</li><li>PcSampling：展示SIMT算子上板运行的Stall信息。例如：`--aic-metrics=PcSampling`。具体请参见[算子代码热点图](#算子代码热点图)和[Warp Stall热点图](#warp-stall热点图)。<br>仅Ascend 950PR&950DT系列产品支持该功能。</li></ul>|否|
+|--launch-skip-before-match|用于设置不需要采集数据的算子数量，从第一个算子开始到指定数目的算子不进行采集，仅对指定数目之后的算子开始采集。<br>注意事项：<ul><li>无论`--launch-skip-before-match`参数是否命中`--kernel-name`中指定的算子，该项的计数都会增加，且不采集该算子。</li><li>此参数的取值范围为0~1000之间的整数。</li></ul>|否|
+|--aic-metrics|使能算子性能指标的采集能力。<ul><li>使能算子性能指标的采集能力（ArithmeticUtilization、L2 Cache、Memory、MemoryL0、MemoryUB、PipeUtilization、ResourceConflictRatio和Default），可选其中的一项或多项性能指标，选多项时用英文逗号隔开，例如：`--aic-metrics=Memory,MemoryL0`。</li><li>默认使能**Default**，采集以下性能指标（ArithmeticUtilization、L2 Cache、Memory、MemoryL0、MemoryUB、PipeUtilization、ResourceConflictRatio）。例如：`--aic-metrics=Default`。</li><li>使能算子Kernel侧指定代码段范围内的性能指标采集（KernelScale）。<br>KernelScale可对算子Kernel侧指定代码段范围进行调优。需先配置--aic-metrics=KernelScale，然后选其中的一项或多项算子性能指标，选多项时用英文逗号隔开，例如：`--aic-metrics=KernelScale,Memory,MemoryL0`。<br>默认选择全部算子性能指标进行采集，例如：`--aic-metrics=KernelScale`。<br>指定代码段范围时，需要在算子Kernel侧对应的代码段前后进行设置，具体设置请参见《Ascend C算子开发接口》的“调试接口”章节的[MetricsProfStart](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/api/SIMD-API/%E5%9F%BA%E7%A1%80API/%E8%B0%83%E8%AF%95%E6%8E%A5%E5%8F%A3/%E6%80%A7%E8%83%BD%E7%BB%9F%E8%AE%A1/MetricsProfStart.md)和[MetricsProfStop](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/api/SIMD-API/%E5%9F%BA%E7%A1%80API/%E8%B0%83%E8%AF%95%E6%8E%A5%E5%8F%A3/%E6%80%A7%E8%83%BD%E7%BB%9F%E8%AE%A1/MetricsProfStop.md)接口。<br>仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。</li><li>Roofline：使能生成Roofline瓶颈分析图，并通过MindStudio Insight进行可视化呈现，例如：`--aic-metrics=Roofline`。具体请参见[Roofline瓶颈分析图](#roofline瓶颈分析图)。Roofline与Default已绑定，使能Roofline即同时启用了Roofline和Default模式。</li><li>TimelineDetail：使能采集上板运行数据的同时，生成仿真指令流水图和仿真代码热点图，进行可视化呈现，例如：`--aic-metrics=TimelineDetail`。具体呈现内容请参见[仿真指令流水图](./msopprof_simulator_user_guide.md#指令流水图)和[仿真代码热点图](./msopprof_simulator_user_guide.md#算子代码热点图)。<br>若要使能此功能，需要参考[使用前准备](#使用前准备)进行配置。<br>仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。<br>此功能仅支持第三方框架算子调用：PyTorch框架的场景且内部使用单算子API方式调起算子的场景。<br>此功能不支持采集二级指针类算子，Triton算子及通算融合类算子，不支持整网非 `aclgraph` 多流场景，且不支持与--replay-mode=application/range同时使能。<br>若要生成CSV文件或展示计算内存热力图，拉起算子时，需使能Default，示例如下：`msopprof --aic-metrics=TimelineDetail,Default`</li><li>PipeTimeline：使能生成pipe流水图，能够直观看到算子各个Pipe的运行情况。例如：`--aic-metrics=PipeTimeline`。<br>具体呈现内容请参见[Pipe流水图](#pipe流水图)。<br>不支持PipeTimeline和InstrTimeline同时使能。<br>该功能支持Ascend 950PR&950DT系列产品和Ascend 960PR&960DT系列产品。Ascend 960PR&960DT系列产品不支持`--replay-mode=range`。</li><li>InstrTimeline：使能生成上板指令流水图，直观展示每条指令的实际运行耗时，包含VECTOR/MTE1/MTE2/MTE3/CUBE/FIXP通路。例如：`--aic-metrics=InstrTimeline`。<br>配合参数`--instr-timeline-pipe`可以只采集指定pipe的流水，支持的pipe如下：Cube、fixp、Vector、MTE1、MTE2、MTE3。例如`--aic-metrics=InstrTimeline --instr-timeline-pipe="mte1\|vector"`。<br>若需要每条指令展示指令PC及调用栈信息，需在编译算子时添加`-g`编译选项。<br>具体呈现内容请参见[指令流水图](#指令流水图)。<br>不支持PipeTimeline和InstrTimeline同时使能。<br>该功能支持Ascend 950PR&950DT和Ascend 960PR&960DT系列产品。Ascend 960PR&960DT系列产品不支持`--replay-mode=range`。</li><li>Occupancy：使能生成核间负载分析图，并通过MindStudio Insight进行可视化呈现，例如：`--aic-metrics=Occupancy`。具体请参见[核间负载分析图](#详情界面1)。<br>各物理核之间，会针对耗时、数据吞吐量及Cache命中率分别进行对比，采用z-score+sigmoid对负载数据进行归一化处理，并以0.6作为阈值判断核心负载是否处于均衡状态，命令行界面会给出相应的调优建议。<br>仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。</li><li>MemoryDetail：例如：`--aic-metrics=MemoryDetail`。</li><ul><li>使能该命令后，会开启L2 Cache相关功能（[计算负载分析图](#计算内存热力图)中的L2 Cache-L0A/L0B连线，[Cache热力图](#cache热力图)、[算子代码热点图](#算子代码热点图)中的L2 Cache命中率以及与GM有关的数据搬运量）。</li></ul><ul><li>使能MemoryDetail时，会在内存负载分析图中展示AI Core上Cube单元中MTE1和MTE2的活跃带宽。若MemoryDetail失败，则内存负载分析图中相应栏位会展示为NA，PipeUtilization（计算单元和搬运单元耗时占比）中不展示aic_mte1_active_bw(GB/s)和aic_mte2_active_bw(GB/s)。在使用Ascend 950PR&950DT系列产品场景下，参数不开启仍会显示aic_mte1_active_bw(GB/s)和aic_mte2_active_bw(GB/s)。<br>不支持与`--replay-mode=range`同时使能。<br>MemoryDetail与Default已绑定，使能MemoryDetail即同时启用了MemoryDetail和Default模式。<br>仅Atlas A3系列产品、Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。</li></ul><li>BasicInfo：使能基础信息采集，仅落盘算子基础信息，例如：`--aic-metrics=BasicInfo`，具体落盘内容请参考[OpBasicInfo（算子基础信息）](./msopprof_performance_data.md#opbasicinfo算子基础信息)。</li><li>Source：使能算子代码热点图，例如：`--aic-metrics=Source`。具体请参见[算子代码热点图](#算子代码热点图)。<br>若需要查看代码调用栈，需在编译算子时添加`-g`编译选项，具体操作请参见[编译选项需添加-g](./msopprof_simulator_user_guide.md#工具使用)。<br>不支持与`--replay-mode=range`同时使能。<br>仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。</li><li>PCSampling：展示SIMT算子上板运行的Stall信息。例如：`--aic-metrics=PCSampling`。具体请参见[算子代码热点图](#算子代码热点图)和[Warp Stall热点图](#warp-stall热点图)。<br>仅Ascend 950PR&950DT系列产品支持该功能。</li></ul>|否|
 |--instr-timeline-pipe|需配合`--aic-metrics=InstrTimeline`参数进行使用，详情请参见上方`--aic-metrics=InstrTimeline`参数。|否|
-|--set|预定义采集档位，用于快速控制性能数据采集的深度，取值为default、detailed、full（不区分大小写）。仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。<ul><li>default：采集Default（ArithmeticUtilization、L2Cache、Memory、MemoryL0、MemoryUB、PipeUtilization、ResourceConflictRatio）。</li><li>detailed：Atlas A3系列产品和Atlas A2系列产品在default基础上增加Occupancy和Roofline分析；Ascend 950PR&950DT系列产品在default基础上增加Occupancy、Roofline和PipeTimeline。</li><li>full：Atlas A3系列产品和Atlas A2系列产品在detailed基础上增加MemoryDetail和Source；Ascend 950PR&950DT系列产品采集Default、Occupancy、Roofline、MemoryDetail、Source、PCSampling和InstrTimeline。</li></ul>注意事项：<ul><li>与`--aic-metrics`互斥，不可同时指定。</li><li>`--set`与`--replay-mode=range`互斥，不可同时指定。</li><li>上板场景下若未指定`--set`和`--aic-metrics`，默认按`--set=default`采集。</li></ul>|否|
+|--set|预定义采集档位，用于快速控制性能数据采集的深度，取值为default、detailed、full（不区分大小写）。仅Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品支持该功能。<ul><li>default：采集Default（ArithmeticUtilization、L2 Cache、Memory、MemoryL0、MemoryUB、PipeUtilization、ResourceConflictRatio）。</li><li>detailed：Atlas A3系列产品和Atlas A2系列产品在default基础上增加Occupancy和Roofline分析；Ascend 950PR&950DT系列产品在default基础上增加Occupancy、Roofline和PipeTimeline。</li><li>full：Atlas A3系列产品和Atlas A2系列产品在detailed基础上增加MemoryDetail和Source；Ascend 950PR&950DT系列产品采集Default、Occupancy、Roofline、MemoryDetail、Source、PCSampling和InstrTimeline。</li></ul>注意事项：<ul><li>与`--aic-metrics`互斥，不可同时指定。</li><li>`--set`与`--replay-mode=range`互斥，不可同时指定。</li><li>上板场景下若未指定`--set`和`--aic-metrics`，默认按`--set=default`采集。</li></ul>|否|
 |--list-sets|列出当前芯片支持的采集档位（set）、各档位展开后的性能指标以及限制说明，便于用户选择档位时参考。|否|
 |--kill|选项包括开启（true）和关闭（false），默认情况下设置为关闭（false），关闭该功能。<br>若用户配置--kill=true使能该功能，用户程序将会在采集完--launch-count设置的算子数量后，自动停止程序。<br>注意事项：<br><ul><li>配置--kill=true后，可能会出现因用户程序提前结束而引发的错误日志，用户需自行评估是否使用该功能。</li><li>若用户程序为多进程，--kill参数的配置只对子进程生效。</li><li>使用该参数会造成最后一个被执行的通算融合算子无法正常获取接口调用流水，具体请参见[通算流水图](#通算流水图)。</li><li>不建议与`--replay-mode=range`同时使能，否则可能导致采集的算子数据缺失。</li></ul>|否|
-|--mstx|该参数决定算子调优工具是否使能用户代码程序中使用的mstx API。<br>默认为false，表示关闭对mstx API的使能。<br>若用户配置--mstx=true，算子调优工具将会使能用户代码程序中使用的mstx API。具体举例如下：`msopprof --mstx=true ./add_custom`<br>注意事项：<ul><li>当前已支持mstx API中的mstxRangeStartA和mstxRangeEnd接口，功能为使能算子调优的指定区间，具体参数介绍请参见《MindStudio mstx API参考》中的[mstxRangeStartA](https://gitcode.com/Ascend/mstx/blob/master/docs/zh/api_reference/Common/mstxRangeStartA.md)和[mstxRangeEnd](https://gitcode.com/Ascend/mstx/blob/master/docs/zh/api_reference/Common/mstxRangeEnd.md)接口。</li><li>配合`--replay-mode=range`使用时，mstxRangeStartA和mstxRangeEnd接口需成对调用，不支持交叉调用。每一对mstx API中包含的算子为一个重放范围，该重放范围内算子的Stream不能改变。同时，能采集的算子数量受[OpBasicInfo（算子基础信息）](./msopprof_performance_data.md#opbasicinfo算子基础信息)中算子Block Dim数量限制（建议不超过50个）。</li></ul>|否|
+|--mstx|该参数决定算子调优工具是否使能用户代码程序中使用的msTX API。<br>默认为false，表示关闭对mstx API的使能。<br>若用户配置--mstx=true，算子调优工具将会使能用户代码程序中使用的mstx API。具体举例如下：`msopprof --mstx=true ./add_custom`<br>注意事项：<ul><li>当前已支持mstx API中的mstxRangeStartA和mstxRangeEnd接口，功能为使能算子调优的指定区间，具体参数介绍请参见《MindStudio mstx API参考》中的[mstxRangeStartA](https://gitcode.com/Ascend/mstx/blob/master/docs/zh/api_reference/Common/mstxRangeStartA.md)和[mstxRangeEnd](https://gitcode.com/Ascend/mstx/blob/master/docs/zh/api_reference/Common/mstxRangeEnd.md)接口。</li><li>配合`--replay-mode=range`使用时，mstxRangeStartA和mstxRangeEnd接口需成对调用，不支持交叉调用。每一对mstx API中包含的算子为一个重放范围，该重放范围内算子的Stream不能改变。同时，能采集的算子数量受[OpBasicInfo（算子基础信息）](./msopprof_performance_data.md#opbasicinfo算子基础信息)中算子Block Dim数量限制（建议不超过50个）。</li></ul>|否|
 |--mstx-include|该参数支持在算子调优工具使能mstx API的情况下，仅使能用户指定mstx API。<br>若不配置，则默认使能所有用户代码中使用的mstx API。<br>若配置，--mstx-include只使能用户指定的mstx API。--mstx-include的输入为用户调用mstx函数时传入的message字符串，使用"\|"拼接多个字符串。具体举例如下：`--mstx=true --mstx-include="hello\|hi" #仅使能用户传入mstx函数中message参数为hello和hi的mstx API`<br>注意事项：<ul><li>不可单独配置，需要与--mstx配合使用。</li><li>仅支持message为A-Z a-z 0-9 _这些字符，使用"\|"进行拼接。</li></ul>|否|
-|--replay-mode|算子数据采集的重放模式，可配置为kernel/application/range，默认为kernel。<ul><li>若配置为application，代表是应用级重放，整个应用会进行多次重放。application模式下，单独使能部分aic-metrics可能会导致visualize_data.bin文件中部分数据丢失，若需要查看完整的visualize_data.bin数据，建议添加Default到--aic-metrics以采集完整的可视化数据。</li><li>若配置为kernel，代表是核函数级重放，指定采集范围的单个算子的核函数进行多次重放。</li><li>若配置为range，代表是范围级重放，指定范围内的多算子整体进行多次重放。可以指定多个范围，范围之间相互独立。</li>注意事项：<li>kernel模式和range模式会清除L2 Cache数据，而application模式不会清理L2 Cache数据。</li><li>多卡多算子的场景不支持配置为application。</li><li>范围级重放需配合`--mstx=true`一起使用，且仅适用于Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品。</li><li>范围级重放不支持采集基于AI CPU通信的MC2算子和LCCL算子，且Atlas A3系列产品和Atlas A2系列产品不支持与--kill=true、--aic-metrics=MemoryDetail、TimelineDetail、Source同时使能。Ascend 950PR&950DT系列产品不支持与--kill=true、--aic-metrics=PcSampling、Source、Roofline、PipeTimeline、InstrTimeline同时使能。</li></ul>|否|
-|--warm-up|当部分算子使用msOpProf采集时，会达不到芯片提频的最小任务耗时而产生降频，从而会对交付件的结果产生一定影响。在该情况下，可用`--warm-up`指定预热次数，提前提升**AI处理器**的运行频率，使上板数据更准确。<br>注意事项：<ul><li>默认值为5，取值范围为[0,500]。</li><li>此参数对基于AICPU通信的MC2算子不生效。</li><li>当开启范围级别重放时，--warm-up次数至少为1，不得设置--warm-up=0。</li></ul>|否|
+|--replay-mode|算子数据采集的重放模式，可配置为kernel/application/range，默认为kernel。<ul><li>若配置为application，代表是应用级重放，整个应用会进行多次重放。application模式下，单独使能部分aic-metrics可能会导致visualize_data.bin文件中部分数据丢失，若需要查看完整的visualize_data.bin数据，建议添加Default到--aic-metrics以采集完整的可视化数据。</li><li>若配置为kernel，代表是核函数级重放，指定采集范围的单个算子的核函数进行多次重放。</li><li>若配置为range，代表是范围级重放，指定范围内的多算子整体进行多次重放。可以指定多个范围，范围之间相互独立。</li>注意事项：<li>kernel模式和range模式会清除L2 Cache数据，而application模式不会清理L2 Cache数据。</li><li>多卡多算子的场景不支持配置为application。</li><li>范围级重放需配合`--mstx=true`一起使用，且仅适用于Atlas A3系列产品和Atlas A2系列产品以及Ascend 950PR&950DT系列产品。</li><li>范围级重放不支持采集基于AI CPU通信的MC2算子和LCCL算子，且Atlas A3系列产品和Atlas A2系列产品不支持与--kill=true、--aic-metrics=MemoryDetail、TimelineDetail、Source同时使能。Ascend 950PR&950DT系列产品不支持与--kill=true、--aic-metrics=PCSampling、Source、Roofline、PipeTimeline、InstrTimeline同时使能。</li></ul>|否|
+|--warm-up|当部分算子使用msOpProf采集时，会达不到芯片提频的最小任务耗时而产生降频，从而会对交付件的结果产生一定影响。在该情况下，可用`--warm-up`指定预热次数，提前提升**AI处理器**的运行频率，使上板数据更准确。<br>注意事项：<ul><li>默认值为5，取值范围为[0,500]。</li><li>此参数对基于AI CPU通信的MC2算子不生效。</li><li>当开启范围级别重放时，--warm-up次数至少为1，不得设置--warm-up=0。</li></ul>|否|
 |--output|收集到的性能数据的存放路径，默认在当前目录下保存性能数据。<br>需确保群组和其他组的用户不具备--output指定输出路径的上一级目录的写入权限。同时，需要确保--output指定目录的上一级目录属主为当前用户。|否|
 |--dump|控制仿真器dump文件是否生成。<br>选项包括开启（true）和关闭（false），默认情况下设置为关闭（false），即不生成仿真器dump文件。<br>注意事项：<ul><li>此参数仅在使用--aic-metrics=TimelineDetail选项时有效，且仅针对Atlas A2系列产品及Atlas A3系列产品生效，不支持Atlas推理系列产品和Ascend 950PR&950DT系列产品。</li><li>此参数仅适用于单进程场景，不支持两个算子同时运行的场景。</li></ul>|否|
 |--core-id|该参数适用于算子分布均匀的情况，可使用--core-id参数指定部分逻辑核的id，解析部分核的仿真数据。<br>核id的取值范围为[0,49]。<br>注意事项：<ul><li>若要解析多个核的仿真数据时，需要使用符号"\|"进行拼接。例如，--core-id="0\|31"表示解析核id为0和31的仿真数据。</li><li>此参数仅在使用`--aic-metrics=TimelineDetail`选项时有效，仅作用于[指令流水图](./msopprof_simulator_user_guide.md#指令流水图)和[算子代码热点图](#算子代码热点图)，仅适用于Atlas A2系列产品、Atlas A3系列产品及Ascend 950PR&950DT系列产品。</li></ul>|否|
@@ -101,14 +101,14 @@ msopprof --output=$HOME/projects/output $HOME/projects/MyApp/out/main blockdim 1
 |-h，--help|输出帮助信息。|否|
 |-V，--version|查询相关版本信息。|否|
 
-Ascend 960上板流水图采集示例（`./app`为待采集的可执行程序）：
+Ascend 960PR&960DT系列产品上板流水图采集示例如下（`./app`为待采集的可执行程序）：
 
 ```bash
 msopprof --replay-mode=kernel --aic-metrics=PipeTimeline ./app
 msopprof --replay-mode=kernel --aic-metrics=InstrTimeline --instr-timeline-pipe=mte2 ./app
 ```
 
-两种流水图需分别采集；Ascend 960不支持`--replay-mode=range`。
+两种流水图需分别采集，Ascend 960PR&960DT系列产品不支持`--replay-mode=range`。
 
 ## 工具使用
 
@@ -277,10 +277,10 @@ msOpProf工具协助用户定位算子内存、算子代码以及算子指令的
     |---|---|
     |dump文件夹|原始的性能数据，用户无需关注。|
     |ArithmeticUtilization.csv|Cube和Vector类型的指令耗时和占比，可参考[ArithmeticUtilization（Cube及Vector类型指令耗时和占比）](./msopprof_performance_data.md#arithmeticutilizationcube及vector类型指令耗时和占比)。|
-    |L2Cache.csv|L2 Cache命中率，可参考[L2Cache（L2 Cache命中率）](./msopprof_performance_data.md#l2cachel2-cache命中率).|
+    |L2Cache.csv|L2 Cache命中率，可参考[L2Cache（L2 Cache命中率）](./msopprof_performance_data.md#l2-cachel2-cache命中率).|
     |Memory.csv|UB/L1/L2/主存储器采集内存读写带宽速率，可参考[Memory（内存读写带宽速率）](./msopprof_performance_data.md#memory内存读写带宽速率)。|
     |MemoryL0.csv|L0A/L0B/L0C采集内存读写带宽速率，可参考[MemoryL0（L0读写带宽速率）](./msopprof_performance_data.md#memoryl0l0读写带宽速率)。|
-    |MemoryUB.csv|mte/vector/scalar采集ub读写带宽速率，可参考[MemoryUB（UB读写带宽速率）](./msopprof_performance_data.md#memoryubub读写带宽速率)。|
+    |MemoryUB.csv|mte/vector/scalar采集UB读写带宽速率，可参考[MemoryUB（UB读写带宽速率）](./msopprof_performance_data.md#memoryubub读写带宽速率)。|
     |PipeUtilization.csv|采集计算单元和搬运单元耗时和占比，可参考[PipeUtilization（计算单元和搬运单元耗时占比）](./msopprof_performance_data.md#pipeutilization计算单元和搬运单元耗时占比)。|
     |ResourceConflictRatio.csv|UB上的bank group、bank conflict和资源冲突在所有指令中的占比，可参考[ResourceConflictRatio（资源冲突占比）](./msopprof_performance_data.md#resourceconflictratio资源冲突占比)。|
     |OpBasicInfo.csv|算子基础信息，包含算子名称、Block Dim和耗时等信息，可参考[OpBasicInfo（算子基础信息）](./msopprof_performance_data.md#opbasicinfo算子基础信息)。|
@@ -554,14 +554,14 @@ Roofline分析视图分析算子的性能百分比，并提供以下客观分析
 - 算子性能百分比小于80%，Bound类型为Latency Bound，有以下三种情况：
     - 若最大的pipeline ratio小于80%，提示latency bound:pipeline caused。
     - 若最大的pipeline ratio大于80%，需识别最大pipeline ratio的类型。
-        - 若最大pipeline ratio的类型是compute pipeline（cube ratio、vector ratio、scalar ratio），提示latency bound:compute caused。
+        - 若最大pipeline ratio的类型是compute pipeline（Cube ratio、Vector ratio、Scalar ratio），提示latency bound:compute caused。
         - 若最大pipeline ratio的类型是memory pipeline（MTE1 ratio、MTE2 ratio、MTE3 ratio），提示latency bound:memory caused。
 
 ## Cache热力图
 
 ### 功能说明
 
-针对用户程序Kernel函数内的L2 Cache访问情况，msOpProf工具可以记录并通过MindStudio Insight工具进行可视化呈现Cache热力图，该热力图可显示对应指令信息，以便用户优化L2Cache命中率，从而优化算子程序。
+针对用户程序Kernel函数内的L2 Cache访问情况，msOpProf工具可以记录并通过MindStudio Insight工具进行可视化呈现Cache热力图，该热力图可显示对应指令信息，以便用户优化L2 Cache命中率，从而优化算子程序。
 
 **注意事项**
 
@@ -600,7 +600,7 @@ Cache热力图界面显示如下：
 |---|---|---|
 |[Pipe流水图](#pipe流水图)|展示算子各个Pipe的运行情况|需通过参数`--aic-metrics=PipeTimeline`开启|
 |[指令流水图](#指令流水图)|展示指令耗时以及指令PC、调用栈等信息|需通过参数`--aic-metrics=InstrTimeline`开启|
-|[通算流水图](#通算流水图)|展示通算运行情况、指令耗时等信息|当前仅支持基于AICPU通信的MC2算子、LCCL算子以及使能了PrintTimeStamp的通算类算子|
+|[通算流水图](#通算流水图)|展示通算运行情况、指令耗时等信息|当前仅支持基于AI CPU通信的MC2算子、LCCL算子以及使能了PrintTimeStamp的通算类算子|
 |[Warp流水图](#warp流水图)|展示各warp的耗时情况|当前仅支持SIMT类型|
 
 ### Pipe流水图
@@ -619,7 +619,7 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 
 **图 8** Pipe流水图
 
-![Pipe流水图界面，按轨道展示算子在VECTOR、CUBE、SCALAR、MTE等各Pipe上的活跃时段](../figures/1-2.png)
+![Pipe流水图界面，按轨道展示算子在Vector、Cube、Scalar、MTE等各Pipe上的活跃时段](../figures/1-2.png)
 
 支持用户通过[AscendC::MarkStamp接口](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta2/API/ascendcopapi/atlasascendc_api_07_00264.html)在算子kernel侧任意代码处进行流水图打点，用以标识流水范围。使用接口在vector打上一个id为13的点，会在图上的scalar单元和vector单元展示MarkStamp13，具体请参见[**图 9-1** 自定义打点图](#自定义打点图)。
 
@@ -633,7 +633,7 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 > - SIMT函数里不支持打点。
 > - MarkStamp打点ID为12位，取值范围为0~4095。
 
-支持用户通过[TRACE_START接口](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/zh/api/Utils-API/%E8%B0%83%E6%B5%8B%E6%8E%A5%E5%8F%A3/asc_mark_stamp.md)和[TRACE_STOP接口](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/ascendcopapi/docs/zh/api/Utils-API/%E8%B0%83%E6%B5%8B%E6%8E%A5%E5%8F%A3/TRACE_STOP.md)，对算子任意运行阶段进行打点，自定义分析指定代码片段运行流水。
+支持用户通过[TRACE_START接口](https://gitcode.com/cann/asc-devkit/blob/master/docs/zh/api/Utils-API/tuning_interface/TRACE_START.md)和[TRACE_STOP接口](https://gitcode.com/cann/asc-devkit/blob/master/docs/zh/api/Utils-API/tuning_interface/TRACE_STOP.md)，对算子任意运行阶段进行打点，自定义分析指定代码片段运行流水。
 
 在Ascend算子kernel代码中，用户可以在需要分析的代码前后分别插入TRACE_START（apid）和TRACE_STOP（apid）宏。打点数据最终在流水图上以区间形式呈现，便于快速定位性能瓶颈。
 
@@ -659,7 +659,7 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 
 #### 使用说明
 
-- 通过参数`--aic-metrics=InstrTimeline`开启上板指令级别流水图功能，--instr-timeline-pipe用于指定流水图支持的pipe，例如`--aic-metrics=InstrTimeline --instr-timeline-pipe="mte1|vector"`。支持的pipe如下：cube、fixp、vector、mte1、mte2、mte3。每个pipe指令限制最多1024个PC。
+- 通过参数`--aic-metrics=InstrTimeline`开启上板指令级别流水图功能，`--instr-timeline-pipe`用于指定流水图支持的pipe，例如`--aic-metrics=InstrTimeline --instr-timeline-pipe="mte1|vector"`。支持的pipe如下：Cube、fixp、Vector、MTE1、MTE2、MTE3。每个pipe指令限制最多1024个PC。
 - 开启-g算子编译选项可获取指令级流水图PC和调用栈信息。
 - SIMT VF、SIMD VF内的指令无法展示。
 - 指令密集时可能出现数据丢失情况，建议减少循环逻辑或通过`--instr-timeline-pipe`参数指定部分pipe。
@@ -674,27 +674,27 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 
 #### 功能说明
 
-通过msOpProf运行模式对通算融合算子进行调优后，生成的trace.json和visualize\_data.bin文件可通过MindStudio Insight进行可视化呈现，能够直观看到通算运行情况、指令耗时等信息，协助开发者识别通算瓶颈。支持通过Ascend C API进行性能打点，采集代码在算子block上的实际耗时情况，用于通算算子性能的分析和优化。当前仅支持基于AICPU通信的MC2算子、LCCL算子以及使能了PrintTimeStamp的通算类算子。
+通过msOpProf运行模式对通算融合算子进行调优后，生成的trace.json和visualize\_data.bin文件可通过MindStudio Insight进行可视化呈现，能够直观看到通算运行情况、指令耗时等信息，协助开发者识别通算瓶颈。支持通过Ascend C API进行性能打点，采集代码在算子block上的实际耗时情况，用于通算算子性能的分析和优化。当前仅支持基于AI CPU通信的MC2算子、LCCL算子以及使能了PrintTimeStamp的通算类算子。
 
 **注意事项**
 
 - trace.json文件可分别通过Chrome浏览器和MindStudio Insight展示，visualize_data.bin文件仅可通过MindStudio Insight展示。MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insight算子调优》的“[时间线（Timeline）](https://gitcode.com/Ascend/msinsight/blob/master/docs/zh/user_guide/operator_tuning/timeline.md)”章节。
 - 添加`-g`编译选项会在生成的二进制文件中附带调试信息，建议限制带有调试信息的用户程序的访问权限，确保只有授权人员可以访问该二进制文件。
 - 通算流水图功能在KFC场景中使用时，需要注意遵循相关接口使用规则，部分场景下Cube侧的数据无法呈现，需要结合KFC相关接口原理查看算子打点数据。
-- “基于AICPU通信的MC2算子”特指AICPU kernel与AI Core kernel成对下发，且AICPU kernel名以“Mc2AicpuKernel”结尾的MC2算子。
+- “基于AI CPU通信的MC2算子”特指AI CPU kernel与AI Core kernel成对下发，且AI CPU kernel名以“Mc2AicpuKernel”结尾的MC2算子。
 
 #### 使用说明
 
 - 主要功能
 
     - 展示算子在AI CPU和AI Core的耗时掩盖情况，用于评估通算融合算子的性能。
-    - 展示算子在AI CPU上的不同通信轮次的流水，仅基于AICPU通信的MC2算子支持。
+    - 展示算子在AI CPU上的不同通信轮次的流水，仅基于AI CPU通信的MC2算子支持。
     - 展示算子在各BLOCK上的运行时间及关键接口调用流水。也可以通过使用同一个descid的PrintTimeStamp自定义打点kernel代码片段或关键API，在算子kernel侧进行两次标识，工具会绘制出这两个标识之间，每个block上该算子的运行耗时情况。
-    - 展示通过HCCL通信的算子在多卡间运行时的集合通信流水及集合通信任务流水，仅基于AICPU通信的MC2算子支持。
+    - 展示通过HCCL通信的算子在多卡间运行时的集合通信流水及集合通信任务流水，仅基于AI CPU通信的MC2算子支持。
 
         > [!NOTE]
         >
-        > - 基于AICPU通信的MC2算子，会默认展示支持对Atlas A2系列产品的AllReduce、AllGather、ReduceScatter、AlltoAll等接口及Atlas A3系列产品的AllGather、ReduceScatter、AlltoAllV等接口进行调用，具体介绍请参见《Ascend C算子开发接口》中的“高阶API \> Hccl \> [Hccl Kernel侧接口](https://www.hiascend.com/document/detail/zh/canncommercial/latest/API/ascendcopapi/atlasascendc_api_07_0869.html)”章节，添加`-g`编译选项后，单击具体接口将会关联代码行调用栈。
+        > - 基于AI CPU通信的MC2算子，会默认展示支持对Atlas A2系列产品的AllReduce、AllGather、ReduceScatter、AlltoAll等接口及Atlas A3系列产品的AllGather、ReduceScatter、AlltoAllV等接口进行调用，具体介绍请参见《Ascend C算子开发接口》中的“高阶API \> HCCL \> [Hccl Kernel侧接口](https://www.hiascend.com/document/detail/zh/canncommercial/latest/API/ascendcopapi/atlasascendc_api_07_0869.html)”章节，添加`-g`编译选项后，单击具体接口将会关联代码行调用栈。
         > - 不同类型通算算子的具体支持情况请参考[**表 8** 关键字段说明](#关键字段说明)。
         > - 仅Atlas A2、Atlas A3及Ascend 950PR&950DT系列产品支持该功能。
 
@@ -704,7 +704,7 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 
     **表 8** 关键字段说明<a id="关键字段说明"></a>
 
-    |字段名|字段功能|基于AICPU通信的MC2算子|LCCL算子|其他通算算子|
+    |字段名|字段功能|基于AI CPU通信的MC2算子|LCCL算子|其他通算算子|
     |---|---|---|---|--------|
     |AI Core|算子在AI Core上的整体运行情况。|支持|支持|支持|
     |AI CPU|算子在AI CPU上的整体运行情况。|支持|不支持|不支持|
@@ -715,7 +715,7 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 
 - 通过PrintTimeStamp API增加自定义打点
 
-    通过AscendC API进行性能打点具体用法请参照《Ascend C算子开发接口》中的“调试接口>上板打印>[PrintTimeStamp](https://www.hiascend.com/document/detail/zh/canncommercial/latest/API/ascendcopapi/atlasascendc_api_07_00002.html)”章节。该功能可结合`--custom-input`参数，将PrintTimeStamp的descid在通算流水图上映射成自定义字符串进行展示。未开启参数`--custom-input`展示图可参见[通算流水图-2](#通算流水图-2)，开启后展示图可参见[通算流水图-3](#通算流水图-3)。json示例文件参考如下<a id="json示例文件"></a>，字段详情请参见下表：
+    通过Ascend C API进行性能打点具体用法请参照《Ascend C算子开发接口》中的“调试接口>上板打印>[PrintTimeStamp](https://www.hiascend.com/document/detail/zh/canncommercial/latest/API/ascendcopapi/atlasascendc_api_07_00002.html)”章节。该功能可结合`--custom-input`参数，将PrintTimeStamp的descid在通算流水图上映射成自定义字符串进行展示。未开启参数`--custom-input`展示图可参见[通算流水图-2](#通算流水图-2)，开启后展示图可参见[通算流水图-3](#通算流水图-3)。JSON示例文件参考如下<a id="json示例文件"></a>，字段详情请参见下表：
 
     ```json
     {
@@ -784,7 +784,7 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 该功能支持直观展示多卡并行的通算融合算子在各卡上的通算、Pipe或指令流水图，便于对比各卡的计算与通信耗时，分析多卡并行执行情况。生成的trace.json和visualize_data.bin文件可通过MindStudio Insight进行可视化呈现。
 
 - **显式合并**：结合`--custom-input`的`timeline_merge_config`参数和[mstx扩展功能](./extended_functions.md#mstx扩展功能)，可自定义需要合并流水图的算子范围、合并执行次数上限及参与设备数上限等内容。开启mstx扩展功能需开启--mstx、--mstx-include相关参数，流水类型由对应的采集功能决定，产品支持范围沿用各类流水功能。
-- **自动合并**：该方式仅适用于基于AICPU通信的MC2算子和LCCL算子，在未配置`timeline_merge_config`或配置为空数组时生效，按相同算子名称和算子执行顺序自动配组。
+- **自动合并**：该方式仅适用于基于AI CPU通信的MC2算子和LCCL算子，在未配置`timeline_merge_config`或配置为空数组时生效，按相同算子名称和算子执行顺序自动配组。
 
 #### 使用说明
 
@@ -858,7 +858,7 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 
 ##### 自动合并
 
-对基于AICPU通信的MC2算子和LCCL算子，可自动生成合并的通算流水图。合并产物按照`<算子名称>/<执行编号>/`的顺序展开，`OpName`为算子名称，目录名最多保留前120字符。目录示例如下：
+对基于AI CPU通信的MC2算子和LCCL算子，可自动生成合并的通算流水图。合并产物按照`<算子名称>/<执行编号>/`的顺序展开，`OpName`为算子名称，目录名最多保留前120字符。目录示例如下：
 
 ```text
 summary/
@@ -963,4 +963,4 @@ visualize\_data.bin文件通过MindStudio Insight工具展示的界面如下图�
 > [!NOTE]
 >
 > - 仅Ascend 950PR&950DT系列产品支持该功能。
-> - 该功能在开启参数`--aic-metrics=PcSampling`时生效。
+> - 该功能在开启参数`--aic-metrics=PCSampling`时生效。
