@@ -16,6 +16,7 @@
 
 #ifndef BIU_TIMELINE_H
 #define BIU_TIMELINE_H
+#include <array>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -99,6 +100,9 @@ private:
     bool ParseBiuTimeStamps();
     bool ParseSingleBiuTimeStamps(const std::string &filePath);
     void ParseBiuData(const char *data, size_t validLen, uint32_t channelId, const std::string &coreName);
+    void ParseBiuRecord(const char *data, uint32_t channelId, const std::string &coreName);
+    // 按通道缓存采集块末尾不足一条完整 BIU 记录的字节，支持跨文件拼接。
+    std::array<std::vector<char>, INSTR_PROF_CHANNEL_NUM> remainingData_;
     std::unordered_map<std::string, std::string> cnames_{
         {SU_PIPE, "startup"}, {VEC_PIPE, "rail_idle"}, {CUBE_PIPE, "rail_response"},
         {MTE1_PIPE, "thread_state_iowait"}, {MTE2_PIPE, "yellow"},

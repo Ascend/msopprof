@@ -73,6 +73,7 @@ bool BiuTimeline::TimelineToJson(const std::string &outputPath) {
 
 bool BiuTimeline::ParseBiuTimeStamps()
 {
+    remainingData_ = {};
     bool ret = false;
     std::string dumpPath = JoinPath({outputPath_, "dump"});
     std::vector<std::string> filenames;
@@ -85,6 +86,12 @@ bool BiuTimeline::ParseBiuTimeStamps()
     for (const auto &file : filenames) {
         if (StartsWith(file, "timeline.bin.")) {
             ret |= ParseSingleBiuTimeStamps(JoinPath({dumpPath, file}));
+        }
+    }
+    for (size_t channel = 0; channel < remainingData_.size(); ++channel) {
+        if (!remainingData_[channel].empty()) {
+            LogWarn("Incomplete biu record on core [%s]: %zu trailing bytes.",
+                ChannelIdToCoreName(channel).c_str(), remainingData_[channel].size());
         }
     }
     // 解析完所有timeline.bin后，一次性截断各channel中endMark起点之后的所有点
@@ -136,22 +143,46 @@ bool BiuTimeline::ParseSingleBiuTimeStamps(const std::string &filePath) {
 }
 
 void BiuTimeline::ParseBiuData(const char *data, size_t validLen, uint32_t channelId, const std::string &coreName) {
-    for (size_t j = 0; j + sizeof(BiuPerfInfo) <= validLen; j += sizeof(BiuPerfInfo)) {
-        BiuPerfInfo biuData;
-        if (memcpy_s(&biuData, sizeof(biuData), data + j, sizeof(biuData)) != EOK) {
-            continue;
+    if (validLen == 0) {
+        return;
+    }
+    constexpr size_t recordSize = sizeof(BiuPerfInfo);
+    auto &remainingData = remainingData_[channelId];
+    size_t offset = 0;
+    // 用当前块的数据补齐上一条 BIU 记录，若仍不足则保留已拼接的字节，继续等待下一块数据
+    if (!remainingData.empty()) {
+        offset = std::min(recordSize - remainingData.size(), validLen);
+        remainingData.insert(remainingData.end(), data, data + offset);
+        if (remainingData.size() < recordSize) {
+            return;
         }
-        const uint16_t ctrl = (biuData.biuInfo >> STATE_BIT_OFFSET) & 0xf;
-        const uint16_t state = biuData.biuInfo & 0xfff;
-        // 高4位ctrl标识数据类型，0b1111:pipe状态变化，0b0000至0b0101、0b1010:dfx-region打点;低12位表示dfx-region id或pipe状态（空闲/繁忙）
-        if (ctrl == 0b1111) {
-            channelCycleMap_[channelId] += biuData.cycles;
-            ParsePipeState(state, channelId, coreName);
-        } else if ((ctrl >= 0b0000 && ctrl <= 0b0101) || ctrl == 0b1010) {
-            channelCycleMap_[channelId] += biuData.cycles;
-            UpdateEndMarks(state, channelId);
-            ParseDfxRegion(state, channelId, coreName, dfxPipeMap_.at(ctrl));
-        }
+        ParseBiuRecord(remainingData.data(), channelId, coreName);
+        remainingData.clear();
+    }
+    for (; offset + recordSize <= validLen; offset += recordSize) {
+        ParseBiuRecord(data + offset, channelId, coreName);
+    }
+    if (offset < validLen) {
+        remainingData.assign(data + offset, data + validLen);
+    }
+}
+
+void BiuTimeline::ParseBiuRecord(const char *data, uint32_t channelId, const std::string &coreName)
+{
+    BiuPerfInfo biuData;
+    if (memcpy_s(&biuData, sizeof(biuData), data, sizeof(biuData)) != EOK) {
+        return;
+    }
+    const uint16_t ctrl = (biuData.biuInfo >> STATE_BIT_OFFSET) & 0xf;
+    const uint16_t state = biuData.biuInfo & 0xfff;
+    // 高4位ctrl标识数据类型，0b1111:pipe状态变化，0b0000至0b0101、0b1010:dfx-region打点;低12位表示dfx-region id或pipe状态（空闲/繁忙）
+    if (ctrl == 0b1111) {
+        channelCycleMap_[channelId] += biuData.cycles;
+        ParsePipeState(state, channelId, coreName);
+    } else if ((ctrl >= 0b0000 && ctrl <= 0b0101) || ctrl == 0b1010) {
+        channelCycleMap_[channelId] += biuData.cycles;
+        UpdateEndMarks(state, channelId);
+        ParseDfxRegion(state, channelId, coreName, dfxPipeMap_.at(ctrl));
     }
 }
 

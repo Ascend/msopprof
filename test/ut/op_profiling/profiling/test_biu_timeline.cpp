@@ -103,6 +103,56 @@ protected:
 
 /**
  * | 用例集 | BiuTimelineTest
+ * |测试函数| BiuTimeline::ParseBiuData
+ * | 用例名 | instruction_timing_is_independent_of_chunk_boundaries
+ * |用例描述| 在每个字节边界将同一段BIU数据拆为两块，验证指令名称、流水类型、起始周期和持续时间均一致。
+ */
+TEST_F(BiuTimelineTest, instruction_timing_is_independent_of_chunk_boundaries)
+{
+    const BiuPerfInfo records[] = {{3, 0xf000}, {7, 0x1600}, {11, 0xf000}, {9, 0x1600}};
+    const auto *data = reinterpret_cast<const char *>(records);
+    for (size_t split = 1; split < sizeof(records); ++split) {
+        SCOPED_TRACE(split);
+        InstrBiuTimeline parser;
+        parser.ParseBiuData(data, split, 1, "core0.veccore0");
+        parser.ParseBiuData(data + split, sizeof(records) - split, 1, "core0.veccore0");
+        ASSERT_EQ(parser.timelineVec_[1].size(), 1U);
+        const auto &event = parser.timelineVec_[1].front();
+        EXPECT_EQ(event.pipeName, VEC_PIPE);
+        EXPECT_EQ(event.lineName, "Instr1536");
+        EXPECT_EQ(event.start, 10U);
+        EXPECT_EQ(event.duration, 20U);
+    }
+}
+
+/**
+ * | 用例集 | BiuTimelineTest
+ * |测试函数| BiuTimeline::ParseBiuData
+ * | 用例名 | interleaved_channels_keep_partial_records_across_empty_reads
+ * |用例描述| 两个通道逐字节交替输入并穿插空块，验证各通道独立拼接记录，正确解析流水类型和持续时间。
+ */
+TEST_F(BiuTimelineTest, interleaved_channels_keep_partial_records_across_empty_reads)
+{
+    PipeBiuTimeline parser;
+    const BiuPerfInfo first[] = {{10, 0xf002}, {20, 0xf000}};
+    const BiuPerfInfo second[] = {{30, 0xf010}, {40, 0xf000}};
+    const auto *a = reinterpret_cast<const char *>(first);
+    const auto *b = reinterpret_cast<const char *>(second);
+    for (size_t i = 0; i < sizeof(first); ++i) {
+        parser.ParseBiuData(a + i, 1, 1, "core0.veccore0");
+        parser.ParseBiuData(b + i, 1, 2, "core0.veccore1");
+        parser.ParseBiuData(nullptr, 0, 1, "core0.veccore0");
+    }
+    ASSERT_EQ(parser.timelineVec_[1].size(), 1U);
+    EXPECT_EQ(parser.timelineVec_[1][0].pipeName, VEC_PIPE);
+    EXPECT_EQ(parser.timelineVec_[1][0].duration, 20U);
+    ASSERT_EQ(parser.timelineVec_[2].size(), 1U);
+    EXPECT_EQ(parser.timelineVec_[2][0].pipeName, MTE2_PIPE);
+    EXPECT_EQ(parser.timelineVec_[2][0].duration, 40U);
+}
+
+/**
+ * | 用例集 | BiuTimelineTest
  * |测试函数| BiuTimeline::ParseSingleBiuTimeStamps() + TimelineToJson()
  * | 用例名 | cumulative_cycles_ignore_start_metadata_across_channels
  * |用例描述| 忽略起始cycle元数据，各通道从零累计，首条记录差10 cycles时流水相差10 cycles。
