@@ -61,6 +61,15 @@ TEST(Interface, device_help_set_descriptions_match_platform)
     EXPECT_NE(a5.find("detailed: Default, Occupancy, Roofline, PipeTimeline."), std::string::npos);
     EXPECT_NE(a5.find("full: Default, Occupancy, Roofline, MemoryDetail, Source,"), std::string::npos);
     EXPECT_NE(a5.find("PCSampling, InstrTimeline."), std::string::npos);
+
+    testing::internal::CaptureStdout();
+    PrintDeviceHelp(Common::ChipType::ASCEND960);
+    std::string a6 = testing::internal::GetCapturedStdout();
+    EXPECT_NE(a6.find("Occupancy | MemoryDetail | PCSampling | PipeTimeline | InstrTimeline"), std::string::npos);
+    EXPECT_NE(a6.find("--instr-timeline-pipe"), std::string::npos);
+    for (const auto &metric : {"TimelineDetail", "KernelScale", "Source"}) {
+        EXPECT_EQ(a6.find(metric), std::string::npos);
+    }
 }
 
 TEST(Interface, print_simulator_help_called_expect_return_true)

@@ -165,8 +165,10 @@ void Occupancy::AnalyzeOccupy(PairVector<std::string, double> &Ocpy, OccupancyDa
     uint16_t subBlockId = 0;
     std::vector<uint16_t> cubeCoreReport;
     PairVector<uint16_t, uint16_t> vecCoreReport;
+    const auto vecNum = opBasicInfoObj_->GetVecSubBlockNum();
+    const bool splitVectorCore = opType_ == Common::OpType::VECTOR && vecNum > 1;
     for (auto it = Ocpy.begin(); it != Ocpy.end(); ++it) {
-        if (!std::regex_search(it->first, matchRes, pattern_)) {
+        if (!std::regex_match(it->first, matchRes, pattern_)) {
             continue;
         }
         std::string blockIdStr = matchRes[1];    // 1表示blockId
@@ -175,8 +177,8 @@ void Occupancy::AnalyzeOccupy(PairVector<std::string, double> &Ocpy, OccupancyDa
         if (!Utility::StringToNum(blockIdStr, blockId) || !Utility::StringToNum(subBlockIdStr, subBlockId)) {
             continue;
         }
-        uint16_t coreId = (opType_ == Common::OpType::VECTOR) ? blockId / 2 : blockId;
-        uint16_t subCoreId = (opType_ == Common::OpType::VECTOR) ? blockId % 2 : subBlockId;
+        uint16_t coreId = splitVectorCore ? blockId / vecNum : blockId;
+        uint16_t subCoreId = splitVectorCore ? blockId % vecNum : subBlockId;
         if (it->second < ReportThresholds.at(OcpyType)) {
             continue;
         }
@@ -249,18 +251,20 @@ std::string Occupancy::GetAdvice() const {
     PairVector<std::string, double> cacheHitRateOccupancyCube;
 
     // 建立对比数据结构
-    std::regex vecPattern("[0-9]{1,2}vector[0,1]");
-    std::regex cubePattern("[0-9]{1,2}cube0");
     for (const auto &metrics : metricsMap_) {
         std::string coreName = metrics.first;
-        if (std::regex_match(coreName, vecPattern)) {
+        std::smatch matchRes;
+        if (!std::regex_match(coreName, matchRes, pattern_)) {
+            continue;
+        }
+        if (matchRes[2].str() == "vector") {
             cyclesOccupancyVec.emplace_back(coreName, metrics.second.cycles);
             throughputOccupancyVec.emplace_back(coreName, metrics.second.throughput);
             cacheHitRateOccupancyVec.emplace_back(coreName, metrics.second.cacheHitRate);
             if (metrics.second.hasSimtMetrics) {
                 simtInstrOccupancyVec.emplace_back(coreName, metrics.second.simtMetrics.instrNum);
             }
-        } else if (std::regex_match(coreName, cubePattern)) {
+        } else if (matchRes[2].str() == "cube" && matchRes[3].str() == "0") {
             cyclesOccupancyCube.push_back({coreName, metrics.second.cycles});
             throughputOccupancyCube.push_back({coreName, metrics.second.throughput});
             cacheHitRateOccupancyCube.push_back({coreName, metrics.second.cacheHitRate});
@@ -383,7 +387,7 @@ void Occupancy::MergeSameCorePmu(std::vector<MemMapDetail> &pmuMapDetails)
         return;
     }
     // 相同phyCore的pmu数据融合到一个Block
-    std::map<std::uint16_t, uint16_t> phyCoreIdToBlockId;   // 记录phycoreId对应的最小blockId，映射表
+    std::map<uint16_t, size_t> phyCoreIdToIndex; // 物理核映射到合并结果下标，结果保留首个逻辑blockId
 
     // 遍历最后一次重放记录的blockId和对应phycoreId
     for (const auto &blockIdCoreId : blockIdCoreIdPairVec_) {
@@ -392,18 +396,13 @@ void Occupancy::MergeSameCorePmu(std::vector<MemMapDetail> &pmuMapDetails)
         if (blockId >= pmuMapDetails.size()) {
             return;
         }
-        // 若映射表中已经记录了phycoreId的blockId，则记录的blockId一定是最小的minBlockId，把当前block的pmu值叠加到minBlock上
-        if (phyCoreIdToBlockId.count(phyCoreId) != 0) {
-            uint16_t minBlockId = phyCoreIdToBlockId[phyCoreId];
-            if (minBlockId >= fusionPmuMapDetails_.size()) {
-                return;
-            }
-            fusionPmuMapDetails_[minBlockId].totalCycles = Utility::SafeAdd(fusionPmuMapDetails_[minBlockId].totalCycles,
-            pmuMapDetails[blockId].totalCycles, "merge cycle");
-            fusionPmuMapDetails_[minBlockId].eventMap =
-                MergeEventMap(fusionPmuMapDetails_[minBlockId].eventMap, pmuMapDetails[blockId].eventMap);
+        const auto position = phyCoreIdToIndex.emplace(phyCoreId, fusionPmuMapDetails_.size());
+        if (!position.second) {
+            auto &merged = fusionPmuMapDetails_[position.first->second];
+            merged.totalCycles =
+                Utility::SafeAdd(merged.totalCycles, pmuMapDetails[blockId].totalCycles, "merge cycle");
+            merged.eventMap = MergeEventMap(merged.eventMap, pmuMapDetails[blockId].eventMap);
         } else {
-            phyCoreIdToBlockId[phyCoreId] = blockId;
             fusionPmuMapDetails_.emplace_back(pmuMapDetails[blockId]);
         }
     }
@@ -429,9 +428,11 @@ std::vector<nlohmann::json> Occupancy::GetOccupancyBlockJson(MemMapDetail &memMa
     auto vector0Data = GetSubBlockData(memMapDetail.eventMapVec0, memMapDetail.cycMap["Vector"]);
     metricsMap_[std::to_string(memMapDetail.blockId) + "vector0"] = vector0Data;
     events.emplace_back(OccupancyEvent{"vector", "0", vector0Data});
-    auto vector1Data = GetSubBlockData(memMapDetail.eventMapVec1, memMapDetail.cycMap["Vector1"]);
-    metricsMap_[std::to_string(memMapDetail.blockId) + "vector1"] = vector1Data;
-    events.emplace_back(OccupancyEvent{"vector", "1", vector1Data});
+    if (opBasicInfoObj_->GetVecSubBlockNum() > 1) {
+        auto vector1Data = GetSubBlockData(memMapDetail.eventMapVec1, memMapDetail.cycMap["Vector1"]);
+        metricsMap_[std::to_string(memMapDetail.blockId) + "vector1"] = vector1Data;
+        events.emplace_back(OccupancyEvent{"vector", "1", vector1Data});
+    }
     for (const auto &event : events) {
         nlohmann::json occupancyBlockItem;
         event.ToJson(occupancyBlockItem);

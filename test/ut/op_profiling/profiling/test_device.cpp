@@ -31,6 +31,7 @@
 #include "instr_encoding/instr_encoding.h"
 #include "profiling/device/data_parse/device_data_parse.h"
 #include "profiling/device/data_parse/pmu_calculate.h"
+#include "profiling/device/data_parse/pmu_formulator.h"
 #include "profiling/device/data_parse/dbi_parser.h"
 #include "profiling/device/data_parse/hotspot_function_generator.h"
 #include "profiling/device/data_parse/l2cache/l2cache.h"
@@ -3441,47 +3442,97 @@ TEST(DataHandler, read_memory_chart_expect_two_records_for_valid_file_and_empty_
 /**
  * | 用例集 | ComputeLoadCalculator
  * |测试函数| Entry
- * | 测试场景 | A5的F16 SIMD有10条指令、SIMT为0，S8指令均为0；另检查重复注册和缺失BasicPmu。
+ * | 测试场景 | A5/A6的F16 SIMD有10条指令、SIMT为0，S8指令均为0；另检查重复注册和缺失BasicPmu。
  * | 预期结果 | 表格为3行，F16和Vector All Active指令数均为10，不生成S8行；重复Entry返回
- * |          | NONBLOCKING_ERROR；950/910B/310P缺少BasicPmu时Entry仍返回SUCCESS。
+ * |          | NONBLOCKING_ERROR；950/960/910B/310P缺少BasicPmu时Entry仍返回SUCCESS。
  */
-TEST(ComputeLoadCalculator, a5_vector_expect_ten_instructions_and_safe_duplicate_or_missing_data_handling) {
+TEST(ComputeLoadCalculator, mix_vector_names_follow_platform_core_count) {
+    for (const auto chip : {ChipProductType::ASCEND950_SERIES, ChipProductType::ASCEND960_SERIES}) {
+        const std::vector<std::vector<std::string>> sequences = chip == ChipProductType::ASCEND960_SERIES
+            ? std::vector<std::vector<std::string>>{{"vector0", "vector0", "vector0"}}
+            : std::vector<std::vector<std::string>>{
+                  {"vector0", "vector1"}, {"vector0", "vector0"}, {"vector1", "vector0"}};
+        for (const auto &types : sequences) {
+            Parse::DataCenter dataCenter;
+            auto handler = Utility::MakeUnique<DataHandler>();
+            for (uint8_t index = 0; index < types.size(); ++index) {
+                Visualize::ComputeLoadBlockDetail detail{};
+                detail.blockId = index;
+                detail.blockType = types[index];
+                detail.opType = "mix";
+                detail.totalCycles = 100;
+                detail.freq = 1000;
+                detail.eventMap[1281] = 5;
+                handler->computeLoadBlockDetailVec_.push_back(detail);
+            }
+            auto basicPmu = Utility::MakeShared<Visualize::BasicPmu>(handler);
+            ASSERT_TRUE(dataCenter.DataTableRegister(basicPmu));
+            Parse::ComputeLoadCalculator calc(dataCenter, chip);
+            EXPECT_EQ(calc.Entry(), Parse::PluginErrorCode::SUCCESS);
+            const auto result = dataCenter.GetDbPtr<Parse::ComputeLoadInfo>();
+            ASSERT_NE(result, nullptr);
+            const auto &figure = result->figure["subblock_detail"];
+            ASSERT_EQ(figure.size(), types.size());
+            for (size_t index = 0; index < types.size(); ++index) {
+                EXPECT_EQ(figure[index]["name"], std::string("Vector All Active") + types[index].back());
+                EXPECT_EQ(figure[index]["block_type"], types[index]);
+                EXPECT_EQ(figure[index]["block_id"], std::to_string(index));
+                EXPECT_EQ(figure[index]["value"], 5.0f);
+            }
+            size_t instructionRows = 0;
+            for (const auto &entry : result->table["subblock_detail"]) {
+                if (entry["unit"] == Visualize::UnitType::INSTR) {
+                    EXPECT_EQ(entry["name"], "Vector All Active");
+                    ++instructionRows;
+                }
+            }
+            EXPECT_EQ(instructionRows, types.size());
+        }
+    }
+}
+
+TEST(ComputeLoadCalculator, a5_a6_vector_expect_ten_instructions_and_safe_duplicate_or_missing_data_handling) {
     using namespace Visualize;
-    Parse::DataCenter dataCenter;
-    auto handler = Utility::MakeUnique<DataHandler>();
-    ComputeLoadBlockDetail detail{};
-    detail.blockId = 0;
-    detail.blockType = "vector";
-    detail.opType = "vector";
-    detail.freq = 1000;
-    detail.totalCycles = 100;
-    OperandRecord rec;
-    rec.instructions = 10;
-    detail.operandRecordMap.simdMap[OperandType::DATA_F16] = rec;
-    rec.instructions = 0;
-    detail.operandRecordMap.simdMap[OperandType::DATA_S8] = rec;
-    detail.operandRecordMap.simtMap[OperandType::DATA_F16] = {};
-    detail.operandRecordMap.simtMap[OperandType::DATA_S8] = {};
-    detail.eventMap[1281] = 5;
-    detail.eventMap[12] = 500;
-    handler->computeLoadBlockDetailVec_.push_back(detail);
-    auto basicPmu = Utility::MakeShared<BasicPmu>(handler);
-    ASSERT_TRUE(dataCenter.DataTableRegister(basicPmu));
-    Parse::ComputeLoadCalculator calc(dataCenter, ChipProductType::ASCEND950_SERIES);
-    EXPECT_EQ(calc.Entry(), Parse::PluginErrorCode::SUCCESS);
-    auto result = dataCenter.GetDbPtr<Parse::ComputeLoadInfo>();
-    ASSERT_NE(result, nullptr);
-    const auto &table = result->table["subblock_detail"];
-    ASSERT_EQ(table.size(), 3U);
-    EXPECT_EQ(table[0]["name"], "Vector F16");
-    EXPECT_EQ(table[0]["value"], "10");
-    EXPECT_EQ(table[1]["name"], "Vector All Active");
-    EXPECT_EQ(table[1]["value"], "10");
-    EXPECT_EQ(calc.Entry(), Parse::PluginErrorCode::NONBLOCKING_ERROR);
+    for (const auto chip : {ChipProductType::ASCEND950_SERIES, ChipProductType::ASCEND960_SERIES}) {
+        Parse::DataCenter dataCenter;
+        auto handler = Utility::MakeUnique<DataHandler>();
+        ComputeLoadBlockDetail detail{};
+        detail.blockId = 0;
+        detail.blockType = "vector";
+        detail.opType = "vector";
+        detail.freq = 1000;
+        detail.totalCycles = 100;
+        OperandRecord rec;
+        rec.instructions = 10;
+        detail.operandRecordMap.simdMap[OperandType::DATA_F16] = rec;
+        rec.instructions = 0;
+        detail.operandRecordMap.simdMap[OperandType::DATA_S8] = rec;
+        detail.operandRecordMap.simtMap[OperandType::DATA_F16] = {};
+        detail.operandRecordMap.simtMap[OperandType::DATA_S8] = {};
+        detail.eventMap[1281] = 5;
+        detail.eventMap[12] = 500;
+        handler->computeLoadBlockDetailVec_.push_back(detail);
+        auto basicPmu = Utility::MakeShared<BasicPmu>(handler);
+        ASSERT_TRUE(dataCenter.DataTableRegister(basicPmu));
+        Parse::ComputeLoadCalculator calc(dataCenter, chip);
+        EXPECT_EQ(calc.Entry(), Parse::PluginErrorCode::SUCCESS);
+        auto result = dataCenter.GetDbPtr<Parse::ComputeLoadInfo>();
+        ASSERT_NE(result, nullptr);
+        const auto &table = result->table["subblock_detail"];
+        ASSERT_EQ(table.size(), 3U);
+        EXPECT_EQ(table[0]["name"], "Vector F16");
+        EXPECT_EQ(table[0]["value"], "10");
+        EXPECT_EQ(table[1]["name"], "Vector All Active");
+        EXPECT_EQ(table[1]["value"], "10");
+        EXPECT_EQ(calc.Entry(), Parse::PluginErrorCode::NONBLOCKING_ERROR);
+    }
 
     Parse::DataCenter emptyCenter;
     Parse::ComputeLoadCalculator calc950(emptyCenter, ChipProductType::ASCEND950_SERIES);
     EXPECT_EQ(calc950.Entry(), Parse::PluginErrorCode::SUCCESS);
+    emptyCenter.Clear();
+    Parse::ComputeLoadCalculator calc960(emptyCenter, ChipProductType::ASCEND960_SERIES);
+    EXPECT_EQ(calc960.Entry(), Parse::PluginErrorCode::SUCCESS);
     emptyCenter.Clear();
     Parse::ComputeLoadCalculator calc910B(emptyCenter, ChipProductType::ASCEND910B_SERIES);
     EXPECT_EQ(calc910B.Entry(), Parse::PluginErrorCode::SUCCESS);
@@ -4184,4 +4235,86 @@ TEST(DeviceTest, A6_resource_conflict_csv_uses_last_round_cycles) {
     EXPECT_EQ(valueFor(headers, values, "aiv_vec_bank_cflt_ratio"), "0.000000");
     EXPECT_EQ(valueFor(headers, values, "aiv_vec_sfu_cflt_ratio"), "0.000000");
     RemoveAll(outputPath);
+}
+
+namespace {
+struct A6HeatMapContext {
+    std::unique_ptr<DataHandler> handler = MakeUnique<DataHandlerOf91095>(ChipType::ASCEND960, DefaultDeviceInfoForA6);
+    std::shared_ptr<OpBasicInfo> info = MakeShared<OpBasicInfo>(handler);
+    std::shared_ptr<BasicPmu> pmu = MakeShared<BasicPmu>(handler);
+    std::unique_ptr<PmuCalculator> calculator = MakeUnique<PmuCalculatorA5>();
+    StorageAccessA5 storage{info, pmu, calculator};
+
+    explicit A6HeatMapContext(const std::string &soc = "Ascend960DT_966B8") {
+        info->soc_ = soc;
+        info->opType_ = OpType::MIX;
+        info->duration_ = 1.0f;
+        calculator->Init(pmu);
+    }
+};
+}
+
+TEST(A6MemoryHeatMap, published_mix_graph_and_tables_use_only_existing_cores_and_shared_builders) {
+    for (const auto &soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+        SCOPED_TRACE(soc);
+        A6HeatMapContext ctx(soc);
+        const bool isA6 = StartsWith(soc, "Ascend960");
+        MemMapDetail block{};
+        block.blockId = 3;
+        block.opType = OpType::MIX;
+        block.freq = 1000;
+        block.totalCycles = 1000;
+        block.cycMap = {{"Cube", 1000}, {"Vector", 1000}, {"Vector1", 1000}};
+        block.eventMap = {{52, 10}, {53, 2}, {810, 40}};
+        block.eventMapVec0 = {{52, 20}, {53, 5}, {1281, 50}, {1058, 0}, {1407, 0}, {1408, 0}};
+        block.eventMapVec1 = {{52, 10000}, {53, 1}, {1281, 99}};
+        ctx.pmu->MemMapDetails_ = {block};
+        ctx.storage.StorageAccessToJson(false, false);
+        const auto heat = ctx.storage.GetStorageAccessHeatMap().at("core_memory_map").at(0);
+        const auto table = ctx.storage.GetStorageAccessTable().at("table_per_block").at(0);
+        EXPECT_EQ(heat.at("soc"), isA6 ? "910A6" : "910A5");
+        EXPECT_EQ(heat.at("core_no"), "3");
+        EXPECT_EQ(table.at("block_id"), "3");
+        EXPECT_EQ(heat.contains("Vector1"), !isA6);
+        EXPECT_EQ(ctx.info->GetVecSubBlockNum(), isA6 ? 1U : 2U);
+        const auto cycles = ctx.storage.GetCycleMap(block.opType, block);
+        EXPECT_EQ(cycles.count("Vector1"), isA6 ? 0U : 1U);
+        EXPECT_EQ(cycles.at("Vector"), 50U);
+        EXPECT_EQ(ctx.storage.memInfoAiCoreMap_.count("UB Core1"), isA6 ? 0U : 1U);
+        EXPECT_EQ(ctx.storage.memInfoCacheMap_.at("Cache").at(3).total, isA6 ? 30U : 10030U);
+        std::set<std::string> tables;
+        for (const auto &entry : table.at("table_detail")) {
+            tables.insert(entry.at("table_name").get<std::string>());
+        }
+        for (const auto *name : {"UB Core1", "Vector Core1", "GM Vector Core1", "Pipe Vector Core1", "DCache Core1"}) {
+            EXPECT_EQ(tables.count(name), isA6 ? 0U : 1U);
+        }
+        const auto paths = ctx.storage.GetMixMap();
+        EXPECT_EQ(paths.count(PipeAll::UB_TO_VEC_2), isA6 ? 0U : 1U);
+        EXPECT_EQ(paths.count(PipeAll::L2_TO_DCACHE_2), isA6 ? 0U : 1U);
+        block.eventMapVec0.clear();
+        block.eventMapVec1.clear();
+        EXPECT_EQ(ctx.info->GetVecSubBlockNum(), isA6 ? 1U : 2U);
+        EXPECT_EQ(ctx.storage.GetCycleMap(block.opType, block).count("Vector1"), isA6 ? 0U : 1U);
+    }
+}
+
+TEST(A6MemoryHeatMap, a5_a6_memorydetail_use_request_granularity_for_bandwidth) {
+    for (const auto *soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+        SCOPED_TRACE(soc);
+        A6HeatMapContext ctx(soc);
+        ctx.storage.memoryDetail_ = true;
+        for (uint64_t bytes : {7U, 7000U}) {
+            ctx.storage.dbiRequest_ = {
+                {"GM_TO_UB", 1}, {"GM_TO_UB_DATA", bytes}, {"GM_TO_DCACHE", 1}, {"GM_TO_DCACHE_DATA", 9}};
+            const auto data = ctx.storage.LoadVecData({{1058, 0}, {1407, 0}, {1408, 0}, {514, 1000}}, 1000, 1000, 1.0f);
+            EXPECT_EQ(data.ub.at(2).request, 1U);
+            EXPECT_EQ(data.gm.at(0).request, 2U);
+            const auto ubData = GetDataNumberFp(1, REQ_DATA_OF_A5.at(TransportType::GM_TO_UB));
+            const auto gmData = GetDataNumberFp(2, REQ_DATA_OF_A5.at(TransportType::READ_MAIN_MEMORY));
+            EXPECT_FLOAT_EQ(data.ub.at(2).throughput, BandWidthFp(ubData, 1.0f));
+            EXPECT_FLOAT_EQ(data.gm.at(0).throughput, BandWidthFp(gmData, 1.0f));
+            EXPECT_EQ(data.pipe.at(0).bandWidth, BandWidth(ubData, 1.0f));
+        }
+    }
 }

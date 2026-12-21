@@ -105,6 +105,7 @@ public:
 
     inline std::string GetOpName() const { return opName_; }
     inline std::string GetSoc() const { return soc_; }
+    uint8_t GetVecSubBlockNum() const;
     inline std::string GetOpType() const { return opType_; }
     inline std::string GetBlockDim() const { return blockDim_; }
     inline std::string GetMixBlockDim() const { return mixBlockDim_; }

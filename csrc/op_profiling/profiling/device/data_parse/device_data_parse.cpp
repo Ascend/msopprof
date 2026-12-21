@@ -123,7 +123,7 @@ unique_ptr<::Visualize::Occupancy> GetOccupancyObj(ChipType chipType,
     unique_ptr<::Visualize::Occupancy> occupancyPtr;
     if (chipType == ChipType::ASCEND910B) {
         occupancyPtr = Utility::MakeUnique<Occupancy910B>(opBasicInfoObj, basicPmuObj);
-    } else if (chipType == ChipType::ASCEND950) {
+    } else if (chipType == ChipType::ASCEND950 || chipType == ChipType::ASCEND960) {
         occupancyPtr = Utility::MakeUnique<OccupancyA5>(opBasicInfoObj, basicPmuObj);
     } else {
         occupancyPtr = Utility::MakeUnique<Occupancy>(opBasicInfoObj, basicPmuObj);

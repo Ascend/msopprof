@@ -90,7 +90,7 @@ public:
         {
             SetBlockIDCoreIDPairVec();
             // 例如 0vector1 表示0核上的aiv1
-            pattern_ = std::regex(("([0-9]{1,2})([a-z]{4,6})([0-1]{1})"));
+            pattern_ = std::regex("^([0-9]+)(cube|vector)([01])$");
         }
     bool GetOccupancyMap(nlohmann::json &occupancyMapJson);
     void ClearOccupancyJson();

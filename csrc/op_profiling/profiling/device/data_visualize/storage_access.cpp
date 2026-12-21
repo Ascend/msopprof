@@ -917,34 +917,41 @@ std::map<PipeAll, MemInfoAiCore> StorageAccessA5::GetCubeMap()
 
 std::map<PipeAll, MemInfoAiCore> StorageAccessA5::GetMixMap()
 {
-    std::map<PipeAll, MemInfoAiCore> aiCoreMap = { {PipeAll::FIXP_TO_UB, memInfoAiCoreMap_["UB Core0"][5]},
-        {PipeAll::FIXP_TO_UB_2, memInfoAiCoreMap_["UB Core1"][5]},
+    std::map<PipeAll, MemInfoAiCore> aiCoreMap = {
+        {PipeAll::FIXP_TO_UB, memInfoAiCoreMap_["UB Core0"][5]},
         {PipeAll::UB_TO_L1, memInfoAiCoreMap_["L1"][6]},
         {PipeAll::L1_TO_UB, memInfoAiCoreMap_["L1"][5]},
         {PipeAll::L2_TO_UB, memInfoAiCoreMap_["UB Core0"][2]},
-        {PipeAll::L2_TO_UB_2, memInfoAiCoreMap_["UB Core1"][2]},
         {PipeAll::UB_TO_L2, memInfoAiCoreMap_["GM Vector Core0"][1]},
-        {PipeAll::UB_TO_L2_2, memInfoAiCoreMap_["GM Vector Core1"][1]},
         {PipeAll::UB_TO_VEC, memInfoAiCoreMap_["UB Core0"][4]},
-        {PipeAll::UB_TO_VEC_2, memInfoAiCoreMap_["UB Core1"][4]},
         {PipeAll::VEC_TO_UB, memInfoAiCoreMap_["UB Core0"][3]},
-        {PipeAll::VEC_TO_UB_2, memInfoAiCoreMap_["UB Core1"][3]},
         {PipeAll::L2_TO_DCACHE, memInfoAiCoreMap_["DCache Core0"][0]},
-        {PipeAll::L2_TO_DCACHE_2, memInfoAiCoreMap_["DCache Core1"][0]},
         {PipeAll::VEC_TO_DCACHE, memInfoAiCoreMap_["DCache Core0"][1]},
-        {PipeAll::VEC_TO_DCACHE_2, memInfoAiCoreMap_["DCache Core1"][1]},
         {PipeAll::DCACHE_TO_VEC, memInfoAiCoreMap_["DCache Core0"][2]},
-        {PipeAll::DCACHE_TO_VEC_2, memInfoAiCoreMap_["DCache Core1"][2]},
     };
     if (memoryDetail_) {
         aiCoreMap[PipeAll::UB_TO_L2] = memInfoAiCoreMap_["UB Core0"][8];
-        aiCoreMap[PipeAll::UB_TO_L2_2] = memInfoAiCoreMap_["UB Core1"][8];
         aiCoreMap[PipeAll::UB_TO_L1] = memInfoAiCoreMap_["UB Core0"][7];
-        aiCoreMap[PipeAll::UB_TO_L1_2] = memInfoAiCoreMap_["UB Core1"][7];
         aiCoreMap[PipeAll::L1_TO_UB] = memInfoAiCoreMap_["UB Core0"][6];
-        aiCoreMap[PipeAll::L1_TO_UB_2] = memInfoAiCoreMap_["UB Core1"][6];
         aiCoreMap[PipeAll::DCACHE_TO_L2] = memInfoAiCoreMap_["DCache Core0"][3];
-        aiCoreMap[PipeAll::DCACHE_TO_L2_2] = memInfoAiCoreMap_["DCache Core1"][3];
+    }
+    if (opBasicInfoObj_->GetVecSubBlockNum() > 1) {
+        aiCoreMap.insert({
+            {PipeAll::FIXP_TO_UB_2, memInfoAiCoreMap_["UB Core1"][5]},
+            {PipeAll::L2_TO_UB_2, memInfoAiCoreMap_["UB Core1"][2]},
+            {PipeAll::UB_TO_L2_2, memInfoAiCoreMap_["GM Vector Core1"][1]},
+            {PipeAll::UB_TO_VEC_2, memInfoAiCoreMap_["UB Core1"][4]},
+            {PipeAll::VEC_TO_UB_2, memInfoAiCoreMap_["UB Core1"][3]},
+            {PipeAll::L2_TO_DCACHE_2, memInfoAiCoreMap_["DCache Core1"][0]},
+            {PipeAll::VEC_TO_DCACHE_2, memInfoAiCoreMap_["DCache Core1"][1]},
+            {PipeAll::DCACHE_TO_VEC_2, memInfoAiCoreMap_["DCache Core1"][2]},
+        });
+        if (memoryDetail_) {
+            aiCoreMap[PipeAll::UB_TO_L2_2] = memInfoAiCoreMap_["UB Core1"][8];
+            aiCoreMap[PipeAll::UB_TO_L1_2] = memInfoAiCoreMap_["UB Core1"][7];
+            aiCoreMap[PipeAll::L1_TO_UB_2] = memInfoAiCoreMap_["UB Core1"][6];
+            aiCoreMap[PipeAll::DCACHE_TO_L2_2] = memInfoAiCoreMap_["DCache Core1"][3];
+        }
     }
     return aiCoreMap;
 }
@@ -1304,7 +1311,9 @@ std::map<std::string, uint64_t> StorageAccessA5::GetCycleMap(const std::string &
     } else {
         cycMap["Cube"] = ReadCycleOrCount(detail.eventMap, 810);
         cycMap["Vector"] = ReadCycleOrCount(detail.eventMapVec0, 1281);
-        cycMap["Vector1"] = ReadCycleOrCount(detail.eventMapVec1, 1281);
+        if (opBasicInfoObj_->GetVecSubBlockNum() > 1) {
+            cycMap["Vector1"] = ReadCycleOrCount(detail.eventMapVec1, 1281);
+        }
     }
     return cycMap;
 }
@@ -1314,6 +1323,7 @@ void StorageAccessA5::PreProcess(bool isKernelScale, bool isMemoryDetail)
     kernelScale_ = isKernelScale;
     memoryDetail_ = isMemoryDetail;
     mteBwMap_ = pmuCalculatorObj_->GetPipeBwMap(opBasicInfoObj_->GetSoc());
+    const char *soc = StartsWith(opBasicInfoObj_->GetSoc(), "Ascend960") ? "910A6" : "910A5";
     for (auto &block : basicPmuObj_->GetMemMapDetails()) {
         advicePipe_.clear();
         LoadLineMap(block.opType);
@@ -1323,7 +1333,7 @@ void StorageAccessA5::PreProcess(bool isKernelScale, bool isMemoryDetail)
         const auto &cache = memInfoCacheMap_.at("Cache")[2];
         auto cacheSummary = BuildCacheSummary(cache.hit, cache.miss, cache.hit != EMPTY_PMU_VALUE);
         auto activeCycles = GetCycleMap(block.opType, block);
-        auto heatMap = BuildBlockHeatMap(block, blockId, "910A5", std::move(cacheSummary), activeCycles);
+        auto heatMap = BuildBlockHeatMap(block, blockId, soc, std::move(cacheSummary), activeCycles);
         heatMap["memory_detail"] = isMemoryDetail ? "1" : "0";
         mapTableJson_.emplace_back(std::move(table));
         heatMapJson_.emplace_back(std::move(heatMap));
@@ -1352,11 +1362,16 @@ void StorageAccessA5::LoadLineMap(const string &opType)
     } else {
         vector<string> ubMixMem = {"UB Read L0C"};
         ubMem.insert(ubMem.end(), ubMixMem.begin(), ubMixMem.end());
-        std::map<std::string, std::vector<std::string>> mixTable = {
-            {"UB Core0", ubMem}, {"Vector Core0", vectorMem_}, {"UB Core1", ubMem}, {"Vector Core1", vectorMem_},
-            {"GM Cube", gm_}, {"GM Vector Core0", gm_}, {"GM Vector Core1", gm_},
-            {"Pipe Cube", pipeCube_}, {"Pipe Vector Core0", pipeVec_}, {"Pipe Vector Core1", pipeVec_},
-            {"DCache Core0", dcacheMem}, {"DCache Core1", dcacheMem}};
+        std::map<std::string, std::vector<std::string>> mixTable = {{"GM Cube", gm_}, {"Pipe Cube", pipeCube_}};
+        const auto vecNum = opBasicInfoObj_->GetVecSubBlockNum();
+        for (uint8_t index = 0; index < vecNum; ++index) {
+            const auto suffix = std::to_string(index);
+            mixTable.emplace("UB Core" + suffix, ubMem);
+            mixTable.emplace("Vector Core" + suffix, vectorMem_);
+            mixTable.emplace("GM Vector Core" + suffix, gm_);
+            mixTable.emplace("Pipe Vector Core" + suffix, pipeVec_);
+            mixTable.emplace("DCache Core" + suffix, dcacheMem);
+        }
         cubeTable1.at("L1").emplace_back("L1 Write UB");
         cubeTable1.at("L1").emplace_back("L1 Read UB");
         cubeTable1.at("L0C").emplace_back("L0C Write UB");
@@ -1657,31 +1672,45 @@ void StorageAccessA5::LoadMapData(const string &opType, MemMapDetail &memMapDeta
         auto cubeData = LoadCubeData(memMapDetail.eventMap, memMapDetail.cycMap["Cube"], memMapDetail.freq, bwTime);
         dbiRequest_ = memMapDetail.apiDataTransVolumeVec0;
         auto vecData0 = LoadVecData(memMapDetail.eventMapVec0, memMapDetail.cycMap["Vector"], memMapDetail.freq, bwTime, 0);
-        dbiRequest_ = memMapDetail.apiDataTransVolumeVec1;
-        auto vecData1 = LoadVecData(memMapDetail.eventMapVec1, memMapDetail.cycMap["Vector1"], memMapDetail.freq, bwTime, 1);
+        const bool hasVector1 = opBasicInfoObj_->GetVecSubBlockNum() > 1;
+        StorageVecTableData vecData1{};
+        if (hasVector1) {
+            dbiRequest_ = memMapDetail.apiDataTransVolumeVec1;
+            vecData1 =
+                LoadVecData(memMapDetail.eventMapVec1, memMapDetail.cycMap["Vector1"], memMapDetail.freq, bwTime, 1);
+        }
         vector<MemInfoCache> mixCache;
         string location = "mix storage";
         for (size_t i = 0; i < cubeData.cache.size(); i++) { // cubeData and vecDatas have same size
-            auto hit = SafeAddAll<uint64_t>({cubeData.cache[i].hit, vecData0.cache[i].hit, vecData1.cache[i].hit}, location);
-            auto miss = SafeAddAll<uint64_t>({cubeData.cache[i].miss, vecData0.cache[i].miss, vecData1.cache[i].miss}, location);
-            auto total = SafeAddAll<uint64_t>({cubeData.cache[i].total, vecData0.cache[i].total, vecData1.cache[i].total}, location);
+            auto hit = SafeAddAll<uint64_t>(
+                {cubeData.cache[i].hit, vecData0.cache[i].hit, (hasVector1 ? vecData1.cache[i].hit : 0U)}, location);
+            auto miss = SafeAddAll<uint64_t>(
+                {cubeData.cache[i].miss, vecData0.cache[i].miss, (hasVector1 ? vecData1.cache[i].miss : 0U)}, location);
+            auto total = SafeAddAll<uint64_t>(
+                {cubeData.cache[i].total, vecData0.cache[i].total, (hasVector1 ? vecData1.cache[i].total : 0U)},
+                location);
             mixCache.emplace_back(MemInfoCache{hit, miss, total});
         }
         vector<MemInfoAiCore> mixL2Cache;
         for (size_t i = 0; i < cubeData.l2cache.size(); i++) { // cubeData and vecDatas have same size
-            auto req = SafeAddAll<uint64_t>({cubeData.l2cache[i].request, vecData0.l2cache[i].request, vecData1.l2cache[i].request}, location);
-            auto throughput = cubeData.l2cache[i].throughput + vecData0.l2cache[i].throughput + vecData1.l2cache[i].throughput;
+            auto req = SafeAddAll<uint64_t>({cubeData.l2cache[i].request, vecData0.l2cache[i].request,
+                                                (hasVector1 ? vecData1.l2cache[i].request : 0U)},
+                location);
+            auto throughput = cubeData.l2cache[i].throughput + vecData0.l2cache[i].throughput +
+                (hasVector1 ? vecData1.l2cache[i].throughput : 0U);
             mixL2Cache.emplace_back(MemInfoAiCore{req, throughput});
         }
         memInfoCacheMap_ = {{"Cache", mixCache}};
-        memInfoAiCoreMap_ = {
-            {"UB Core0", vecData0.ub},         {"UB Core1", vecData1.ub},         {"Vector Core0", vecData0.vec},
-            {"Vector Core1", vecData1.vec},    {"GM Vector Core0", vecData0.gm},  {"GM Vector Core1", vecData1.gm},
-            {"DCache Core0", vecData0.dcache}, {"DCache Core1", vecData1.dcache}, {"Cache", mixL2Cache},
-            {"GM Cube", cubeData.gm},          {"Cube", cubeData.cube},           {"L0A", cubeData.l0a},
-            {"L0B", cubeData.l0b},             {"L0C", cubeData.l0c},             {"L1", cubeData.l1}
-        };
-        memInfoPipeMap_ = {{"Pipe Cube", cubeData.pipe}, {"Pipe Vector Core0", vecData0.pipe}, {"Pipe Vector Core1", vecData1.pipe}};
+        memInfoAiCoreMap_ = {{"UB Core0", vecData0.ub}, {"Vector Core0", vecData0.vec},
+            {"GM Vector Core0", vecData0.gm}, {"DCache Core0", vecData0.dcache}, {"Cache", mixL2Cache},
+            {"GM Cube", cubeData.gm}, {"Cube", cubeData.cube}, {"L0A", cubeData.l0a}, {"L0B", cubeData.l0b},
+            {"L0C", cubeData.l0c}, {"L1", cubeData.l1}};
+        memInfoPipeMap_ = {{"Pipe Cube", cubeData.pipe}, {"Pipe Vector Core0", vecData0.pipe}};
+        if (hasVector1) {
+            memInfoAiCoreMap_.insert({{"UB Core1", vecData1.ub}, {"Vector Core1", vecData1.vec},
+                {"GM Vector Core1", vecData1.gm}, {"DCache Core1", vecData1.dcache}});
+            memInfoPipeMap_.emplace("Pipe Vector Core1", vecData1.pipe);
+        }
     }
 }
 

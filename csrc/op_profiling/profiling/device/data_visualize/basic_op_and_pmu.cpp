@@ -36,12 +36,16 @@ void OpBasicInfo::ClearOpBasicInfo()
     blockDetailMap_.clear();
 }
 
+uint8_t OpBasicInfo::GetVecSubBlockNum() const { return Utility::StartsWith(soc_, "Ascend960") ? 1U : 2U; }
+
 std::vector<std::string> OpBasicInfo::GetBlockDetailHeader(bool is310P, bool isMix) const
 {
     std::vector<std::string> headerRes;
     std::vector<std::string> blockDetailHeader = {"Core Type", "Duration (μs)"};
-    std::vector<std::string> blockDetailHeaderMix = {"Cube0 Duration (μs)", "Vector0 Duration (μs)",
-        "Vector1 Duration (μs)"};
+    std::vector<std::string> blockDetailHeaderMix = {"Cube0 Duration (μs)", "Vector0 Duration (μs)"};
+    if (GetVecSubBlockNum() > 1) {
+        blockDetailHeaderMix.emplace_back("Vector1 Duration (μs)");
+    }
     if (!is310P) {
         headerRes.emplace_back("Block ID");
     }

@@ -1765,3 +1765,148 @@ TEST(AicoreTimelineBoundary, shared_missing_timestamps_fail_without_product_spec
         RemoveAll(root);
     }
 }
+
+TEST(DataVisualize, mix_duration_columns_match_platform_core_count) {
+    for (const auto *soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+        auto handler = Utility::MakeUnique<DataHandler>();
+        OpBasicInfo info(handler);
+        info.soc_ = soc;
+        info.opType_ = "mix";
+        const bool isA6 = StartsWith(soc, "Ascend960");
+        info.blockDetailMap_ = {{0, isA6 ? std::vector<float>{10, 12} : std::vector<float>{10, 12, 13}}};
+        info.OpBasicInfoToJson();
+        const auto &detail = info.opBasicFileJson_["mix_block_detail"];
+        const auto &header = detail["head_name"];
+        EXPECT_EQ(header.size(), isA6 ? 3U : 4U);
+        EXPECT_EQ(detail["row"][0]["value"].size(), header.size());
+        EXPECT_EQ(detail["size"][1], header.size());
+        EXPECT_EQ(header[1], "Cube0 Duration (μs)");
+        EXPECT_EQ(header[2], "Vector0 Duration (μs)");
+        if (!isA6) {
+            EXPECT_EQ(header[3], "Vector1 Duration (μs)");
+        }
+    }
+}
+
+TEST(DataVisualize, a6_occupancy_reuses_core_aggregation_and_reports_single_vector) {
+    for (const auto *soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+        auto handler = Utility::MakeUnique<DataHandler>();
+        auto info = Utility::MakeShared<OpBasicInfo>(handler);
+        info->soc_ = soc;
+        auto basic = Utility::MakeShared<BasicPmu>(handler);
+        for (const auto &opType : {Common::OpType::VECTOR, Common::OpType::CUBE}) {
+            basic->MemMapDetails_.clear();
+            for (uint8_t blockId = 0; blockId < 5; ++blockId) {
+                MemMapDetail block{};
+                block.opType = opType;
+                block.blockType = std::string(opType) + "0";
+                block.blockId = blockId;
+                block.totalCycles = 30;
+                block.eventMap = {{1058, blockId + 1U}, {1059, 0}, {1060, blockId + 1U}};
+                basic->MemMapDetails_.push_back(block);
+            }
+            OccupancyA5 occupancy(info, basic);
+            occupancy.blockIdCoreIdPairVec_ = {{0, 10}, {1, 10}, {2, 11}, {3, 11}, {4, 12}};
+            const auto perCore = occupancy.GetOccupancyJson();
+            ASSERT_EQ(perCore.size(), 3U);
+            const uint64_t expectedCycles[] = {60, 60, 30};
+            const uint64_t expectedRequests[] = {3, 7, 5};
+            uint64_t totalCycles = 0;
+            uint64_t totalRequests = 0;
+            for (size_t index = 0; index < perCore.size(); ++index) {
+                EXPECT_EQ(perCore[index]["core_id"], index * 2U);
+                EXPECT_EQ(perCore[index]["core_detail"][0]["subcore_type"], opType);
+                EXPECT_EQ(perCore[index]["core_detail"][0]["cycles"], std::to_string(expectedCycles[index]));
+                EXPECT_EQ(
+                    perCore[index]["core_detail"][0]["throughput"], std::to_string(expectedRequests[index] * 128U));
+                EXPECT_EQ(occupancy.fusionPmuMapDetails_[index].eventMap.at(1058), expectedRequests[index]);
+                totalCycles += occupancy.fusionPmuMapDetails_[index].totalCycles;
+                totalRequests += occupancy.fusionPmuMapDetails_[index].eventMap.at(1058);
+            }
+            EXPECT_EQ(totalCycles, 150U);
+            EXPECT_EQ(totalRequests, 15U);
+        }
+        OccupancyA5 occupancy(info, basic);
+        occupancy.opType_ = Common::OpType::VECTOR;
+        Common::PairVector<std::string, double> scores{{"3vector0", 0.95}};
+        std::vector<std::string> advice;
+        occupancy.AnalyzeOccupy(scores, OccupancyDataType::OCPY_CYCLES, advice);
+        ASSERT_EQ(advice.size(), 1U);
+        const bool isA6 = std::string(soc).find("Ascend960") == 0;
+        EXPECT_NE(advice.front().find(isA6 ? "vector0 of core[3]" : "vector1 of core[1]"), std::string::npos);
+    }
+}
+
+TEST(DataVisualize, occupancy_advice_preserves_three_digit_block_ids_and_rejects_partial_keys) {
+    for (const auto *soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+        auto handler = Utility::MakeUnique<DataHandler>();
+        auto info = Utility::MakeShared<OpBasicInfo>(handler);
+        info->soc_ = soc;
+        info->opType_ = Common::OpType::MIX;
+        auto basic = Utility::MakeShared<BasicPmu>(handler);
+        for (uint16_t blockId = 0; blockId <= 101; ++blockId) {
+            MemMapDetail block{};
+            block.opType = Common::OpType::MIX;
+            block.blockId = static_cast<uint8_t>(blockId);
+            block.cycMap = {
+                {"Cube", blockId == 100 ? 300U : 30U}, {"Vector", blockId == 100 ? 300U : 30U}, {"Vector1", 30U}};
+            basic->MemMapDetails_.push_back(block);
+        }
+        OccupancyA5 occupancy(info, basic);
+        nlohmann::json result;
+        ASSERT_TRUE(occupancy.GetOccupancyMap(result));
+        ASSERT_EQ(result["op_detail"].size(), 102U);
+        const auto advice = result["advice"].get<std::string>();
+        EXPECT_NE(advice.find("vector0 of core[100]"), std::string::npos);
+        EXPECT_NE(advice.find("cube0 of core[100]"), std::string::npos);
+        EXPECT_EQ(advice.find("core[0]"), std::string::npos);
+        Common::PairVector<std::string, double> scores{{"99vector0", 0.95}, {"100vector0", 0.95}, {"101vector0", 0.95},
+            {"x100vector0", 0.95}, {"100vector0tail", 0.95}, {"65536vector0", 0.95}};
+        std::vector<std::string> directAdvice;
+        occupancy.AnalyzeOccupy(scores, OccupancyDataType::OCPY_CYCLES, directAdvice);
+        ASSERT_EQ(directAdvice.size(), 1U);
+        EXPECT_NE(directAdvice.front().find("vector0 of core[99,100,101]"), std::string::npos);
+    }
+}
+
+TEST(DataVisualize, a6_occupancy_preserves_valid_metrics_and_a5_mix_layout) {
+    auto handler = Utility::MakeUnique<DataHandler>();
+    auto info = Utility::MakeShared<OpBasicInfo>(handler);
+    auto basic = Utility::MakeShared<BasicPmu>(handler);
+    for (const auto &soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+        info->soc_ = soc;
+        OccupancyA5 occupancy(info, basic);
+        std::map<uint64_t, uint64_t> events{{1058, 1}, {1059, 2}};
+        for (uint64_t id = 1060; id <= 1071; ++id) {
+            events[id] = 0;
+        }
+        events[1060] = events[1061] = 2;
+        events[1284] = 4;
+        events[1466] = 3;
+        events[1467] = 2;
+        events[1468] = 3;
+        const auto metric = occupancy.GetSubBlockData(events, 100);
+        EXPECT_EQ(metric.cycles, 100U);
+        EXPECT_EQ(metric.throughput, 384U);
+        EXPECT_FLOAT_EQ(metric.cacheHitRate, 50.0f);
+        EXPECT_TRUE(metric.hasSimtMetrics);
+        EXPECT_EQ(metric.simtMetrics.instrNum, 8U);
+        EXPECT_EQ(metric.simtMetrics.cycles, 4U);
+        MemMapDetail block{};
+        block.opType = Common::OpType::MIX;
+        block.eventMap = block.eventMapVec0 = block.eventMapVec1 = events;
+        block.cycMap = {{"Cube", 100}, {"Vector", 60}, {"Vector1", 999}};
+        const auto rows = occupancy.GetOccupancyBlockJson(block);
+        const bool isA6 = std::string(soc).find("Ascend960") == 0;
+        ASSERT_EQ(rows.size(), isA6 ? 2U : 3U);
+        EXPECT_EQ(occupancy.metricsMap_.count("0vector1"), isA6 ? 0U : 1U);
+        EXPECT_EQ(info->GetVecSubBlockNum(), isA6 ? 1U : 2U);
+        EXPECT_EQ(rows[1]["cycles"], "60");
+        EXPECT_EQ(rows[1]["throughput"], "384");
+        EXPECT_EQ(rows[1]["simt_vf_instructions"]["instructions"], 8U);
+        EXPECT_EQ(rows[1]["simt_vf_instructions"]["instruction_per_cycle"], 2.0);
+        if (!isA6) {
+            EXPECT_EQ(rows[2]["subcore_id"], "1");
+        }
+    }
+}

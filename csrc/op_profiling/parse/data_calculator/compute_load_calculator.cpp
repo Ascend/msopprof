@@ -37,7 +37,8 @@ PluginErrorCode ComputeLoadCalculator::Entry()
         ComputeLoadInfoFor910B(jsonMap);
     } else if (IsChipSeriesTypeValid(chipType_, ChipProductType::ASCEND310P_SERIES)) {
         ComputeLoadInfoFor310P(jsonMap);
-    } else if (IsChipSeriesTypeValid(chipType_, ChipProductType::ASCEND950_SERIES)) {
+    } else if (IsChipSeriesTypeValid(chipType_, ChipProductType::ASCEND950_SERIES) ||
+        IsChipSeriesTypeValid(chipType_, ChipProductType::ASCEND960_SERIES)) {
         ComputeLoadInfoFor91095(jsonMap);
     }
     computeLoadInfoPtr->figure["subblock_detail"] = jsonMap[0];
@@ -182,11 +183,11 @@ void ComputeLoadCalculator::GenBlockDetail(const ComputeLoadBlockDetail &compute
         std::to_string(computeLoadBlockDetail.blockId);
     js["block_type"] = (computeLoadBlockDetail.opType == "mix") ? computeLoadBlockDetail.blockType :
         computeLoadBlockDetail.opType;
-    std::string computeLoadName = detailInfo.name;   // 对于mix算子，两个vectorCore上面的Vector计算负载通过在名称之后加0/1
+    std::string computeLoadName = detailInfo.name;
+    const auto &blockType = computeLoadBlockDetail.blockType;
     if (computeLoadBlockDetail.opType == "mix" && detailInfo.name == "Vector All Active" &&
-        detailInfo.type == UnitType::PER) {
-        computeLoadName += std::to_string(vecIndex_);
-        vecIndex_ = (vecIndex_ == 1) ? 0 : vecIndex_ + 1;
+        detailInfo.type == UnitType::PER && (blockType == "vector0" || blockType == "vector1")) {
+        computeLoadName += blockType.back();
     }
     js["name"] = computeLoadName;
     js["unit"] = detailInfo.type;

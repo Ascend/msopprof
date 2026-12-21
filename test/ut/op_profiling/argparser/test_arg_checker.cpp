@@ -1033,6 +1033,7 @@ TEST(ArgChecker, test_CheckAicMetrics_device_a6_supports_core_metrics) {
         Common::MsprofMetrics::BASIC_INFO,
         Common::MsprofMetrics::PCSAMPLING,
         Common::MsprofMetrics::MEMORYDETAIL,
+        Common::MsprofMetrics::OCCUPANCY,
     };
     for (const std::string &metric : supportedMetrics) {
         SCOPED_TRACE(metric);

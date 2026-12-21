@@ -305,15 +305,18 @@ const MetricEventsMapType AIV_EVENTS_FOR_A5 = {
 };
 
 const MetricEventsMapType AIC_EVENTS_FOR_A6 = {
-    {std::string(Common::MsprofMetrics::PIPE_UTILIZATION),        {0, 1, 10, 36, 52, 53, 514, 515, 810, 1794, 1812, 1813,
-                                                                   1799, 1058, 1801, 1806, 1804, 1815, 1059}},
-    {std::string(Common::MsprofMetrics::ARITHMETIC_UTILIZATION),  {768, 789, 790, 808, 809, 810}},
-    {std::string(Common::MsprofMetrics::L2_CACHE),                {1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071}},
-    {std::string(Common::MsprofMetrics::MEMORY),                  {512, 513, 514, 515, 1058, 1059,
-                                                                   1792, 1794, 1799, 1801, 1804, 1806, 1815}},
+    {std::string(Common::MsprofMetrics::PIPE_UTILIZATION),
+        {0, 1, 10, 36, 52, 53, 514, 515, 810, 1794, 1812, 1813, 1799, 1058, 1801, 1806, 1804, 1815, 1059}},
+    {std::string(Common::MsprofMetrics::ARITHMETIC_UTILIZATION), {768, 789, 790, 808, 809, 810}},
+    {std::string(Common::MsprofMetrics::L2_CACHE),
+        {1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071}},
+    {std::string(Common::MsprofMetrics::MEMORY),
+        {512, 513, 514, 515, 1058, 1059, 1792, 1794, 1799, 1801, 1804, 1806, 1815}},
     {std::string(Common::MsprofMetrics::RESOURCE_CONFLICT_RATIO), {11, 13, 14, 15}},
-    {std::string(Common::MsprofMetrics::MEMORY_L0),               {772, 774, 776, 778, 1795, 1797}},
-    {std::string(Common::MsprofMetrics::MEMORY_UB),               {}},
+    {std::string(Common::MsprofMetrics::MEMORY_L0), {772, 774, 776, 778, 1795, 1797}},
+    {std::string(Common::MsprofMetrics::MEMORY_UB), {}},
+    {std::string(Common::MsprofMetrics::OCCUPANCY),
+        {1058, 1059, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071}},
 };
 
 const MetricEventsMapType AIV_EVENTS_FOR_A6 = {
@@ -327,6 +330,8 @@ const MetricEventsMapType AIV_EVENTS_FOR_A6 = {
     {std::string(Common::MsprofMetrics::RESOURCE_CONFLICT_RATIO), {12, 14, 15, 1344, 1366, 1376, 1377, 1378, 1379}},
     {std::string(Common::MsprofMetrics::MEMORY_L0), {}},
     {std::string(Common::MsprofMetrics::MEMORY_UB), {1058, 1059, 1393, 1394, 1397, 1398, 1407, 1408}},
+    {std::string(Common::MsprofMetrics::OCCUPANCY),
+        {1058, 1059, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071, 1284, 1466, 1467, 1468}},
 };
 
 // Ten pmu numbers for each group, put interdependent numbers together, must contain at least one 0 for pmu=0 is valid.

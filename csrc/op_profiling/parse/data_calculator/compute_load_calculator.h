@@ -41,8 +41,8 @@ public:
         RegisterMandatoryDb({});
         RegisterChip({ChipProductType::ALL_PRODUCT_TYPE});
     }
+
 private:
-    uint8_t vecIndex_ = 0;
     void ComputeLoadInfoFor910B(std::map<uint8_t, std::vector<nlohmann::json>> &jsonMap);
     void ComputeLoadInfoFor310P(std::map<uint8_t, std::vector<nlohmann::json>> &jsonMap);
     void ComputeLoadInfoFor91095(std::map<uint8_t, std::vector<nlohmann::json>> &jsonMap);
