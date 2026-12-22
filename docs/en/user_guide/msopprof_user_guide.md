@@ -611,7 +611,7 @@ You can use the [AscendC::MarkStamp API](https://www.hiascend.com/document/detai
 > - SIMT functions do not support marking.
 > - A MarkStamp marking ID has 12 bits and ranges from 0 to 4095.
 
-You can use the [TRACE_START API](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/API/ascendcopapi/docs/en/api/Utils-API/tuning_interface/asc_mark_stamp.md) and [TRACE_STOP API](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/latest/API/ascendcopapi/docs/en/api/Utils-API/tuning_interface/TRACE_STOP.md) to mark any running phase of an operator and customize the analysis of the pipeline of a specified code snippet.
+You can use the [TRACE_START API](https://gitcode.com/cann/asc-devkit/blob/master/docs/en/api/Utils-API/tuning_interface/TRACE_START.md) and [TRACE_STOP API](https://gitcode.com/cann/asc-devkit/blob/master/docs/en/api/Utils-API/tuning_interface/TRACE_STOP.md) to mark any running phase of an operator and customize the analysis of the pipeline of a specified code snippet.
 
 In the Ascend operator kernel code, you can insert the TRACE_START (apid) and TRACE_STOP (apid) macros before and after the code to be analyzed. The marking data is finally displayed as an interval on the pipeline chart, which helps you quickly locate performance bottlenecks.
 
