@@ -99,7 +99,7 @@ The key fields are as follows.
 |aiv_vec_simt_vf_ratio|Ratio of cycles taken to execute Vector SIMT VF instructions to the total cycles|
 <!-- end id3 -->
 
-## L2Cache (L2 Cache Hit Rate)
+## L2 Cache (L2 Cache Hit Rate)
 
 The L2 cache hit rate data is saved in the `L2Cache.csv` file, which affects the memory transfer engine (MTE2). You are advised to properly plan the data transfer logic to increase the hit rate. For details, see the field description in the following table.
 
