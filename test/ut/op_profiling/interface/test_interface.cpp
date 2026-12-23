@@ -294,7 +294,8 @@ TEST(Interface, print_list_sets_a2a3_expect_content)
     CoutRedirect redirect;
     PrintListSets();
     std::string output = redirect.GetOutput();
-    ASSERT_NE(output.find("Ascend910B (A2/A3)"), std::string::npos);
+    ASSERT_NE(output.find("Atlas A2/A3"), std::string::npos);
+    ASSERT_EQ(output.find("Ascend910B (A2/A3)"), std::string::npos);
     ASSERT_EQ(output.find("Ascend950 (A5)"), std::string::npos);
     ASSERT_NE(output.find("default"), std::string::npos);
     ASSERT_NE(output.find("detailed"), std::string::npos);
@@ -315,7 +316,8 @@ TEST(Interface, print_list_sets_a5_expect_content)
     CoutRedirect redirect;
     PrintListSets();
     std::string output = redirect.GetOutput();
-    ASSERT_NE(output.find("Ascend950 (A5)"), std::string::npos);
+    ASSERT_NE(output.find("Ascend950"), std::string::npos);
+    ASSERT_EQ(output.find("Ascend950 (A5)"), std::string::npos);
     ASSERT_EQ(output.find("Ascend910B (A2/A3)"), std::string::npos);
     ASSERT_NE(output.find("PipeTimeline"), std::string::npos);
     ASSERT_NE(output.find("PCSampling"), std::string::npos);
@@ -331,7 +333,9 @@ TEST(Interface, print_list_sets_unknown_chip_expect_show_all)
     CoutRedirect redirect;
     PrintListSets();
     std::string output = redirect.GetOutput();
-    ASSERT_NE(output.find("Ascend910B (A2/A3)"), std::string::npos);
-    ASSERT_NE(output.find("Ascend950 (A5)"), std::string::npos);
+    ASSERT_NE(output.find("Atlas A2/A3"), std::string::npos);
+    ASSERT_EQ(output.find("Ascend910B (A2/A3)"), std::string::npos);
+    ASSERT_NE(output.find("Ascend950"), std::string::npos);
+    ASSERT_EQ(output.find("Ascend950 (A5)"), std::string::npos);
     GlobalMockObject::verify();
 }

@@ -288,7 +288,7 @@ void PrintSimulatorHelp(void)
         << "      --soc-version <VERSION>               Simulator version; required for Ascend950/960." << std::endl
         << "      --core-id <ID>                        Specify the id of cores to parse." << std::endl
         << "      --timeout <MINUTES>                   Application timeout (1-2880 minutes)." << std::endl
-        << "      --dump {true,false}                   Enable native dump for A2/A3, or instruction dump "
+        << "      --dump {true,false}                   Enable native dump for Atlas A2/A3, or instruction dump "
         << "from Ascend950/960 real-time callbacks [default: false]." << std::endl
         << std::endl
         << "Examples:" << std::endl
@@ -306,14 +306,14 @@ void PrintSimulatorHelp(void)
 static std::string GetChipTypeName(ChipType chipType)
 {
     static const std::map<ChipType, std::string> chipNames = {
-        {ChipType::ASCEND310,  "Ascend310"},
+        {ChipType::ASCEND310, "Ascend310"},
         {ChipType::ASCEND910A, "Ascend910A"},
-        {ChipType::ASCEND610,  "Ascend610"},
-        {ChipType::ASCEND615,  "Ascend615"},
+        {ChipType::ASCEND610, "Ascend610"},
+        {ChipType::ASCEND615, "Ascend615"},
         {ChipType::ASCEND310P, "Ascend310P"},
         {ChipType::ASCEND910B, "Ascend910B"},
         {ChipType::ASCEND310B, "Ascend310B"},
-        {ChipType::ASCEND950,  "Ascend950"},
+        {ChipType::ASCEND950, "Ascend950"},
     };
     auto it = chipNames.find(chipType);
     return it == chipNames.end() ? "unknown" : it->second;
@@ -331,8 +331,8 @@ void PrintListSets()
     };
 
     static const std::vector<ChipSetInfo> chipSets = {
-        {ChipType::ASCEND910B, "Ascend910B (A2/A3)", SET_DEFINITIONS_A2A3},
-        {ChipType::ASCEND950, "Ascend950 (A5)", SET_DEFINITIONS_A5},
+        {ChipType::ASCEND910B, "Atlas A2/A3", SET_DEFINITIONS_A2A3},
+        {ChipType::ASCEND950, "Ascend950", SET_DEFINITIONS_A5},
     };
 
     ChipType chipType = HalHelper::Instance().GetPlatformType();
