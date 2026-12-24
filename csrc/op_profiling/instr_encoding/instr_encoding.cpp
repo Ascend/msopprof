@@ -35,6 +35,15 @@ bool InstrEncoding::Init(ChipProductType socVersion)
         mask2Groups_ = MaskOrder<uint32_t, InstrTable>(MASK2GROUPS_A5);
         mask2Groups64Bit_ = MaskOrder<uint64_t, InstrTable64>(MASK2GROUPS_A5_64BIT);
         mask2Groups128Bit_ = MASK2GROUPS_A5_128BIT;
+        if (IsChipSeriesTypeValid(socVersion, ChipProductType::ASCEND960_SERIES)) {
+            for (auto &group : mask2Groups_) {
+                for (auto &table : group.second) {
+                    if (table.table.count(0x42c21400) != 0) {
+                        table.table[0x42c21400] = "DFX_REGION.illegal";
+                    }
+                }
+            }
+        }
         return true;
     }
     Utility::LogWarn("Instr encoding is not supported on current soc.");
@@ -202,7 +211,10 @@ void InstrEncoding::UpdateEncoding32(uint32_t encoding, std::string &pipe, std::
             if (instrTable.table.find(encodingKey) != instrTable.table.end()) {
                 pipe = instrTable.pipe;
                 name = instrTable.table.at(encodingKey);
-                InstrUpdate(pipe, encoding);
+                // Keep illegal DFX_REGION on FLOWCTRL. Calling InstrUpdate would map pipe id 5 to MTE3.
+                if (name != "DFX_REGION.illegal") {
+                    InstrUpdate(pipe, encoding);
+                }
                 return;
             }
         }

@@ -808,7 +808,7 @@ bool DBIParser::ParseMovV2Record(const std::string &buffer, std::size_t &index, 
     auto memRec = MakeMemRecord(record, blockId);
 
     if (record.padMode != PadMode::PAD_NONE) {
-        return ParseDmaMovWithPadMode<MovV2Record>(key, record, memRec);
+        return ParseDmaMovWithPadMode<MovV2Record>(key, record, memRec, record.isL2Prefetch);
     }
     for (uint64_t idx = 0; idx < record.nBurst; ++idx) {
         uint64_t Len = record.lenBurst * MOV_LOCAL_BLOCK_SIZE;
@@ -821,6 +821,11 @@ bool DBIParser::ParseMovV2Record(const std::string &buffer, std::size_t &index, 
         uint64_t dstAddr = SafeAdd(record.dst, idx * (Len + dstGap), __FUNCTION__);
         memRec.dstAddr = dstAddr;
         memRec.dstMemSize = Len;
+        if (record.isL2Prefetch) {
+            memRec.dst = MemType::INVALID;
+            memRec.dstAddr = 0;
+            memRec.dstMemSize = 0;
+        }
         Emplace(key, memRec);
     }
     return true;

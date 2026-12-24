@@ -20,7 +20,9 @@ file(GLOB_RECURSE OPPROF_SOURCE ${OPPROF_ROOT_DIR}/argparser/*.cpp
 )
 
 file(GLOB_RECURSE TEST_SOURCE "*.cpp")
-set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/profiling/test_a6_mmad.cpp
+set_source_files_properties(
+    ${CMAKE_CURRENT_SOURCE_DIR}/profiling/test_a6_memory_stubs.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/profiling/test_a6_mmad.cpp
     TARGET_DIRECTORY msopt_test PROPERTIES COMPILE_OPTIONS "-std=c++17")
 list(SORT TEST_SOURCE)
 target_sources(msopt_test PRIVATE ${TEST_SOURCE} ${OPPROF_SOURCE})

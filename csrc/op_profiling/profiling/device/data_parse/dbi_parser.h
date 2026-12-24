@@ -145,7 +145,8 @@ private:
     }
 
     template<typename T>
-    bool ParseDmaMovWithPadMode(std::size_t key, T const &record, Common::MemRecord &memRec)
+    bool ParseDmaMovWithPadMode(std::size_t key, T const &record, Common::MemRecord &memRec,
+                               bool isL2Prefetch = false)
     {
         using namespace Common;
         using namespace Utility;
@@ -171,6 +172,11 @@ private:
                 (idx == 0 ? record.dst : 0);
             memRec.srcMemSize = packedSource ? packedSize : MOV_LOCAL_BLOCK_SIZE;
             memRec.dstMemSize = packedSource ? MOV_LOCAL_BLOCK_SIZE : packedSize;
+            if (isL2Prefetch) {
+                memRec.dst = MemType::INVALID;
+                memRec.dstAddr = 0;
+                memRec.dstMemSize = 0;
+            }
             Emplace(key, memRec);
         }
         return true;

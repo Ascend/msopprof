@@ -180,6 +180,47 @@ TEST(DBIParser, test_parse_movv2_record_expect_return_true)
     ASSERT_TRUE(dbiParser.ParseMovV2Record(buffer, index, 0, 0));
 }
 
+TEST(DBIParser, mov_v2_prefetch_preserves_gm_reads_without_l1_writes)
+{
+    const uint64_t sourceBytes[] = {64, 2, 4, 8, 16, 32, 64, 64, 64};
+    const uint64_t destinationBytes[] = {64, 64, 64, 64, 64, 64, 8, 16, 32};
+    for (uint8_t pad = 0; pad <= 8; ++pad) {
+        for (const bool prefetch : {false, true}) {
+            DBIParser parser("");
+            MovV2Record record{};
+            record.src = 0x1000;
+            record.dst = 0x2000;
+            record.srcMemType = MemType::GM;
+            record.dstMemType = MemType::L1;
+            record.nBurst = 2;
+            record.lenBurst = 1;
+            record.srcStride = 3;
+            record.dstStride = 5;
+            record.padMode = static_cast<PadMode>(pad);
+            record.isL2Prefetch = prefetch;
+            DBIDataHeader header{};
+            header.count = 1;
+            ParseRecordPayload(parser, 0, header, SerializeRecord(RecordType::MOV_V2_A5, record));
+            const auto &records = parser.memoryChartMetrics_.at(0).memoryRecords;
+            ASSERT_EQ(records.size(), 2U);
+            uint64_t source = 0;
+            uint64_t destination = 0;
+            for (const auto &item : records) {
+                EXPECT_EQ(item.src, MemType::GM);
+                EXPECT_EQ(item.dst, prefetch ? MemType::INVALID : MemType::L1);
+                if (prefetch) {
+                    EXPECT_EQ(item.dstAddr, 0U);
+                    EXPECT_EQ(item.dstMemSize, 0U);
+                }
+                source += item.srcMemSize;
+                destination += item.dstMemSize;
+            }
+            EXPECT_EQ(source, sourceBytes[pad]);
+            EXPECT_EQ(destination, prefetch ? 0U : destinationBytes[pad]);
+        }
+    }
+}
+
 /**
  * |  用例集 | DBIParser
  * | 测试函数 | ParseFixL0CGMRecord

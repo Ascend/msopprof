@@ -4318,3 +4318,26 @@ TEST(A6MemoryHeatMap, a5_a6_memorydetail_use_request_granularity_for_bandwidth) 
         }
     }
 }
+
+TEST(A6Instruction, dfx_only_mte3_pipe_is_illegal_on_a6)
+{
+    InstrEncoding decoder;
+    const std::vector<std::pair<uint32_t, std::string>> entries = {
+        {0x42c20000, "DFX_REGION.S"}, {0x42c20400, "DFX_REGION.V"},
+        {0x42c20800, "DFX_REGION.M"}, {0x42c20c00, "DFX_REGION.MTE1"},
+        {0x42c21000, "DFX_REGION.MTE2"}, {0x42c21400, "DFX_REGION.MTE3"},
+        {0x42c21800, "DFX_REGION.ALL"}, {0x42c22800, "DFX_REGION.F"}};
+    for (const auto chip : {ChipProductType::ASCEND960_SERIES, ChipProductType::ASCEND950_SERIES}) {
+        ASSERT_TRUE(decoder.Init(chip));
+        for (const auto &entry : entries) {
+            std::string pipe, name;
+            decoder.UpdateEncoding32(entry.first | (3U << 2), pipe, name);
+            const bool illegal = chip == ChipProductType::ASCEND960_SERIES && entry.first == 0x42c21400;
+            EXPECT_EQ(name, illegal ? "DFX_REGION.illegal" : entry.second);
+            if (illegal) {
+                // Illegal A6 DFX_REGION must not be remapped to MTE3.
+                EXPECT_EQ(pipe, FC_PIPE);
+            }
+        }
+    }
+}

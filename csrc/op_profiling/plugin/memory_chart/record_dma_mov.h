@@ -218,6 +218,12 @@ AICORE_FUNC_HEAD void RecordMovV2Event(RecordFixParams &&fixParams, uint64_t con
     record.srcMemType = srcMemType;
     record.dstMemType = dstMemType;
 
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 9201
+    if (srcMemType == MemType::GM && dstMemType == MemType::L1) {
+        const uint64_t l2Mode = GetUintFromConf<63, 60, uint64_t>(config0);
+        record.isL2Prefetch = l2Mode == 0x3 || l2Mode == 0xb || l2Mode == 0xf;
+    }
+#endif
     DumpRecord<MovV2Record, RecordType::MOV_V2_A5>(fixParams.memInfo, record);
 }
 

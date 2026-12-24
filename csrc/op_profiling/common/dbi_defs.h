@@ -244,6 +244,7 @@ struct MovV2Record : BaseRecord {
     MemType srcMemType;
     DataType dataType;
     PadMode padMode;
+    bool isL2Prefetch;
 };
 
 // DMA_MOV： DMA 搬运记录结构体
