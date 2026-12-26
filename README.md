@@ -18,6 +18,7 @@
 
 <span style="font-size:14px;">
 
+🔹 **[2026-12-19]**：MindStudio Ops Profiler 26.3.0 版本发布，新增上板与仿真热点图反汇编指令展示、算子 summary 汇总与上板多线程并行解析、AIC Metrics 分集采集等特性，详情请参见《[版本说明](https://gitcode.com/Ascend/msopprof/releases/tag/tag_MindStudio_26.3.0.B090_001)》。  
 🔹 **[2025-12-31]**：MindStudio Ops Profiler 项目全面开源
 
 </span>
