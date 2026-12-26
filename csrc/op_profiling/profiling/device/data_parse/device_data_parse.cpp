@@ -144,6 +144,9 @@ unique_ptr<RoofLine> GetRoofLineObj(unique_ptr<DataHandler> &handler, shared_ptr
     } else if (handler->chipType_ == ChipType::ASCEND310P) {
         roofLinePtr = MakeUnique<RoofLineOf310P>(handler->aicoreFreq_, handler->aiCoreNum_,
                                                  opBasicInfoObj, basicPmuObj, pmuCalculatorObj);
+    } else if (handler->chipType_ == ChipType::ASCEND960) {
+        roofLinePtr = MakeUnique<RoofLineOfA6>(handler->aicoreFreq_, handler->aiCoreNum_,
+                                               opBasicInfoObj, basicPmuObj, pmuCalculatorObj);
     } else {
         roofLinePtr = MakeUnique<RoofLineOfA5>(handler->aicoreFreq_, handler->aiCoreNum_,
                                                opBasicInfoObj, basicPmuObj, pmuCalculatorObj);

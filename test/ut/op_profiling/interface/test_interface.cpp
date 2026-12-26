@@ -67,7 +67,11 @@ TEST(Interface, device_help_set_descriptions_match_platform)
     std::string a6 = testing::internal::GetCapturedStdout();
     EXPECT_NE(a6.find("Occupancy | MemoryDetail | PCSampling | PipeTimeline | InstrTimeline"), std::string::npos);
     EXPECT_NE(a6.find("--instr-timeline-pipe"), std::string::npos);
-    for (const auto &metric : {"TimelineDetail", "KernelScale", "Source"}) {
+    EXPECT_NE(a6.find("--set <LEVEL>"), std::string::npos);
+    EXPECT_NE(a6.find("detailed: Default, Occupancy, Roofline, PipeTimeline."), std::string::npos);
+    EXPECT_NE(a6.find("full: Default, Occupancy, Roofline, MemoryDetail, Source, PCSampling, InstrTimeline."),
+        std::string::npos);
+    for (const auto &metric : {"TimelineDetail", "KernelScale"}) {
         EXPECT_EQ(a6.find(metric), std::string::npos);
     }
 }

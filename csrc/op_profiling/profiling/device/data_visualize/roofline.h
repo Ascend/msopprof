@@ -201,7 +201,7 @@ private:
     int64_t l2CacheEvict_ = -1;
 };
 
-class RoofLineOfA5 final : public RoofLine {
+class RoofLineOfA5 : public RoofLine {
 public:
     RoofLineOfA5(const int64_t aicoreFreq, const int64_t aiCoreNum, std::shared_ptr<OpBasicInfo> &opBasicInfoObj,
         std::shared_ptr<BasicPmu> &basicPmuObj, std::unique_ptr<Visualize::PmuCalculator> &pmuCalculatorObj)
@@ -214,6 +214,8 @@ public:
         vecNum_ = aiCoreNum_ * 2; // aivNum=2
     }
     std::vector<nlohmann::json> GenerateRoofLines() override;
+protected:
+    void GmAndL2cache(float gmBw, float l2Bw);
 private:
     void CalCubeBaseData(int64_t cubeNum) override;
     void CalVecBaseData(int64_t vectorNum) override;
@@ -222,7 +224,7 @@ private:
     void CubePipeLine();
     void CubeMemoryPipe();
     void VecMemoryUnit();
-    void GmAndL2cache();
+    virtual void GmAndL2cache();
 
     const std::vector<Event> cubeEvents_ = {
         Event::READ_DATA_RECEIVED,
@@ -283,6 +285,19 @@ private:
     std::map<std::string, uint64_t> basicPmu_ = {};
     std::vector<SubCoreProperty> cubeProperties_ {};
     std::vector<SubCoreProperty> vecSimtProperties_ {};
+};
+
+class RoofLineOfA6 final : public RoofLineOfA5 {
+public:
+    RoofLineOfA6(const int64_t aicoreFreq, const int64_t aiCoreNum, std::shared_ptr<OpBasicInfo> &opBasicInfoObj,
+        std::shared_ptr<BasicPmu> &basicPmuObj, std::unique_ptr<Visualize::PmuCalculator> &pmuCalculatorObj)
+        : RoofLineOfA5(aicoreFreq, aiCoreNum, opBasicInfoObj, basicPmuObj, pmuCalculatorObj)
+    {
+        chipType_ = Common::ChipType::ASCEND960;
+        vecNum_ = aiCoreNum_;
+    }
+private:
+    void GmAndL2cache() override;
 };
 
 class RoofLineOf310P final : public RoofLine {

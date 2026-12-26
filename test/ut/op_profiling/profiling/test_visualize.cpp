@@ -1607,7 +1607,7 @@ TEST(CachelineHeatMap, to_json_with_two_hits_and_one_miss_expect_matching_cachel
 
 TEST(AicoreTimelineBoundary, a5_a6_preserve_old_and_packed_formats_on_unambiguous_inputs)
 {
-    for (const auto *soc : {"Ascend950DT_9571", "Ascend960DT_966B8", "Ascend960PR_963A1"}) {
+    for (const auto *soc : {"Ascend950DT_9571", "Ascend960DT_966B8"}) {
         const bool a6 = std::string(soc).find("Ascend960") == 0;
         std::unique_ptr<DataHandler> handler = MakeUnique<DataHandler>();
         auto info = MakeShared<OpBasicInfo>(handler);
@@ -1641,7 +1641,7 @@ TEST(AicoreTimelineBoundary, a5_a6_shared_file_pipeline_keeps_vector_counts_and_
     CustomInputConfig::Instance().Reset();
     const std::string root = "test/ut/resources/shared_a5_a6_timeline";
     ASSERT_TRUE(MkdirRecusively(root + "/dump"));
-    for (const auto *soc : {"Ascend950DT_9571", "Ascend960DT_966B8", "Ascend960PR_963A1"}) {
+    for (const auto *soc : {"Ascend950DT_9571", "Ascend960DT_966B8"}) {
         const bool a6 = std::string(soc).find("Ascend960") == 0;
         for (const auto &type : {OpType::CUBE, OpType::VECTOR, OpType::MIX}) {
             for (const bool packed : {false, true}) {
@@ -1767,7 +1767,7 @@ TEST(AicoreTimelineBoundary, shared_missing_timestamps_fail_without_product_spec
 }
 
 TEST(DataVisualize, mix_duration_columns_match_platform_core_count) {
-    for (const auto *soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+    for (const auto *soc : {"Ascend960DT_966B8", "Ascend950DT_9591"}) {
         auto handler = Utility::MakeUnique<DataHandler>();
         OpBasicInfo info(handler);
         info.soc_ = soc;
@@ -1789,7 +1789,7 @@ TEST(DataVisualize, mix_duration_columns_match_platform_core_count) {
 }
 
 TEST(DataVisualize, a6_occupancy_reuses_core_aggregation_and_reports_single_vector) {
-    for (const auto *soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+    for (const auto *soc : {"Ascend960DT_966B8", "Ascend950DT_9591"}) {
         auto handler = Utility::MakeUnique<DataHandler>();
         auto info = Utility::MakeShared<OpBasicInfo>(handler);
         info->soc_ = soc;
@@ -1838,7 +1838,7 @@ TEST(DataVisualize, a6_occupancy_reuses_core_aggregation_and_reports_single_vect
 }
 
 TEST(DataVisualize, occupancy_advice_preserves_three_digit_block_ids_and_rejects_partial_keys) {
-    for (const auto *soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+    for (const auto *soc : {"Ascend960DT_966B8", "Ascend950DT_9591"}) {
         auto handler = Utility::MakeUnique<DataHandler>();
         auto info = Utility::MakeShared<OpBasicInfo>(handler);
         info->soc_ = soc;
@@ -1873,7 +1873,7 @@ TEST(DataVisualize, a6_occupancy_preserves_valid_metrics_and_a5_mix_layout) {
     auto handler = Utility::MakeUnique<DataHandler>();
     auto info = Utility::MakeShared<OpBasicInfo>(handler);
     auto basic = Utility::MakeShared<BasicPmu>(handler);
-    for (const auto &soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+    for (const auto &soc : {"Ascend960DT_966B8", "Ascend950DT_9591"}) {
         info->soc_ = soc;
         OccupancyA5 occupancy(info, basic);
         std::map<uint64_t, uint64_t> events{{1058, 1}, {1059, 2}};

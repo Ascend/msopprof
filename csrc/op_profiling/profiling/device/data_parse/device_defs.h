@@ -235,19 +235,6 @@ const std::map<TransportType, float> maxBwRateOf950_959X = {
     {TransportType::UB_TO_GM,     143.74},
 };
 
-const std::map<TransportType, float> maxBwRateOf960 = {
-    {TransportType::GM_TO_L1, 187.66},
-    {TransportType::L1_TO_GM, 143.79},
-    {TransportType::L0C_TO_L1, 412.15},
-    {TransportType::L0C_TO_GM, 142.05},
-    {TransportType::L0C_TO_UB, 206.20},
-    {TransportType::L1_TO_L0A, 412.10},
-    {TransportType::L1_TO_L0B, 412.11},
-    {TransportType::L1_TO_UB, 206.18},
-    {TransportType::UB_TO_L1, 206.18},
-    {TransportType::GM_TO_UB, 187.57},
-    {TransportType::UB_TO_GM, 185.43},
-};
 
 const std::map<TransportType, float> maxBwRateOf950_958X = {
     {TransportType::GM_TO_L1,     162.77},
@@ -264,6 +251,34 @@ const std::map<TransportType, float> maxBwRateOf950_958X = {
 };
 const std::map<TransportType, float> maxBwRateOf950_957X = maxBwRateOf950_958X;
 const std::map<TransportType, float> maxBwRateOf950_950X = maxBwRateOf950_958X;
+
+const std::map<TransportType, float> maxBwRateOf960_966B8 = {
+    {TransportType::GM_TO_L1, 204.5},
+    {TransportType::L1_TO_GM, 143.79},
+    {TransportType::L0C_TO_L1, 212.9},
+    {TransportType::L0C_TO_GM, 136.2},
+    {TransportType::L0C_TO_UB, 392.0},
+    {TransportType::L1_TO_L0A, 412.1},
+    {TransportType::L1_TO_L0B, 412.1},
+    {TransportType::L1_TO_UB, 210.2},
+    {TransportType::UB_TO_L1, 396.8},
+    {TransportType::GM_TO_UB, 206.8},
+    {TransportType::UB_TO_GM, 202.1},
+};
+
+const std::map<TransportType, float> maxBwRateOf960_968B7 = {
+    {TransportType::GM_TO_L1, 187.66},
+    {TransportType::L1_TO_GM, 143.79},
+    {TransportType::L0C_TO_L1, 212.9},
+    {TransportType::L0C_TO_GM, 138.7},
+    {TransportType::L0C_TO_UB, 394.0},
+    {TransportType::L1_TO_L0A, 412.1},
+    {TransportType::L1_TO_L0B, 412.1},
+    {TransportType::L1_TO_UB, 210.2},
+    {TransportType::UB_TO_L1, 368.5},
+    {TransportType::GM_TO_UB, 187.5},
+    {TransportType::UB_TO_GM, 185.4},
+};
 
 const std::map<std::pair<ChipProductType, Common::GmType>, std::map<TransportType, float>> MAX_BW_RATE_ALL = {
     {{ChipProductType::ASCEND910B1,       Common::GmType::DEFAULT},        maxBwRateOf910B1},
@@ -311,14 +326,12 @@ const std::map<std::pair<ChipProductType, Common::GmType>, std::map<TransportTyp
     {{ChipProductType::ASCEND950PR_9589,  Common::GmType::DEFAULT},        maxBwRateOf950_958X},
     {{ChipProductType::ASCEND950PR_958B,  Common::GmType::DEFAULT},        maxBwRateOf950_958X},
     {{ChipProductType::ASCEND950PR_9599,  Common::GmType::DEFAULT},        maxBwRateOf950_959X},
-    {{ChipProductType::ASCEND960DT_961BY, Common::GmType::DEFAULT}, maxBwRateOf960},
-    {{ChipProductType::ASCEND960DT_966B7, Common::GmType::DEFAULT}, maxBwRateOf960},
-    {{ChipProductType::ASCEND960DT_966B8, Common::GmType::DEFAULT}, maxBwRateOf960},
-    {{ChipProductType::ASCEND960DT_968B7, Common::GmType::DEFAULT}, maxBwRateOf960},
-    {{ChipProductType::ASCEND960DT_969B5, Common::GmType::DEFAULT}, maxBwRateOf960},
-    {{ChipProductType::ASCEND960DT_969B7, Common::GmType::DEFAULT}, maxBwRateOf960},
-    {{ChipProductType::ASCEND960PR_963A1, Common::GmType::DEFAULT}, maxBwRateOf960},
-    {{ChipProductType::ASCEND960PR_969A1, Common::GmType::DEFAULT}, maxBwRateOf960},
+    {{ChipProductType::ASCEND960DT_961BY, Common::GmType::DEFAULT},        maxBwRateOf960_966B8},
+    {{ChipProductType::ASCEND960DT_966B7, Common::GmType::DEFAULT},        maxBwRateOf960_966B8},
+    {{ChipProductType::ASCEND960DT_966B8, Common::GmType::DEFAULT},        maxBwRateOf960_966B8},
+    {{ChipProductType::ASCEND960DT_968B7, Common::GmType::DEFAULT},        maxBwRateOf960_968B7},
+    {{ChipProductType::ASCEND960DT_969B5, Common::GmType::DEFAULT},        maxBwRateOf960_966B8},
+    {{ChipProductType::ASCEND960DT_969B7, Common::GmType::DEFAULT},        maxBwRateOf960_966B8},
 };
 }
 #endif // __MSOPPROF_PROFILING_DEVICE_DEF_H__

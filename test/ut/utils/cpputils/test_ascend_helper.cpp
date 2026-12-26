@@ -579,9 +579,7 @@ TEST_F(AscendHelperTest, test_GetSimulatorLibrarySearchPath_ascend960_dt_and_pr_
     setenv("ASCEND_HOME_PATH", root.c_str(), 1);
 
     EXPECT_EQ(GetSimulatorDirName("Ascend960DT_961BY"), "dav_9201");
-    EXPECT_EQ(GetSimulatorDirName("Ascend960PR_963A1"), "dav_9201");
     EXPECT_EQ(GetSimulatorLibrarySearchPath("Ascend960DT_961BY"), root + "/tools/simulator/dav_9201/camodel");
-    EXPECT_EQ(GetSimulatorLibrarySearchPath("Ascend960PR_963A1"), root + "/tools/simulator/dav_9201/camodel");
 
     std::experimental::filesystem::remove_all(root);
 }

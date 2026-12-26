@@ -542,13 +542,22 @@ void RoofLineOfA5::CalCubeBaseData(int64_t cubeNum)
         {OperandType::DATA_E2M1, "Eighth Precision"},  // FP4
         {OperandType::DATA_HIF4, "Eighth Precision"},  // HIF4
     };
-    static const map<string, uint64_t> typeOpsMap = {
+    static const map<string, uint64_t> typeOpsMapA5 = {
         {"Single Precision",  4096},
         {"Half Precision",    8192},
         {"Quarter Precision", 16384},
         {"Integer",           16384},
         {"Eighth Precision",  32768},
     };
+    // A6 FP32 Cube throughput is 8192 operations per cycle according to the A6 hardware specification.
+    static const map<string, uint64_t> typeOpsMapA6 = {
+        {"Single Precision",  8192},
+        {"Half Precision",    8192},
+        {"Quarter Precision", 16384},
+        {"Integer",           16384},
+        {"Eighth Precision",  32768},
+    };
+    const auto &typeOpsMap = chipType_ == ChipType::ASCEND960 ? typeOpsMapA6 : typeOpsMapA5;
     map<string, OperandRecord> records;
     const vector<ComputeLoadBlockDetail>& details = basicPmuObj_->GetComputeLoadBlockDetail();
     for (const auto &detail: details) {
@@ -721,6 +730,21 @@ void RoofLineOfA5::VecMemoryUnit()
 
 void RoofLineOfA5::GmAndL2cache()
 {
+    // GM bandwidth in TB/s: Ascend950DT uses 4.0, Ascend950PR uses 1.6
+    const float gmBw = opBasicInfoObj_->GetSoc().find("Ascend950DT") == 0 ? 4.0f : 1.6f;
+    const float l2Bw = 8.8f;
+    GmAndL2cache(gmBw, l2Bw);
+}
+
+void RoofLineOfA6::GmAndL2cache()
+{
+    const float gmBw = 7.7f; //HBM 968B7=7 TiB/s, doc:9.2/8/6.4f
+    const float l2Bw = 12.53f; // L2 968B7=11.4 TiB/s, doc:13f
+    RoofLineOfA5::GmAndL2cache(gmBw, l2Bw);
+}
+
+void RoofLineOfA5::GmAndL2cache(float gmBw, float l2Bw)
+{
     std::string location = "gm and l2cache";
     uint64_t coreToL2 = SafeAdd(pmuValues_[Event::AW_CLOSE_L2_HIT_CORE], pmuValues_[Event::AW_FAR_L2_HIT_CORE], location);
     uint64_t l2ToCore = SafeAdd(pmuValues_[Event::AR_CLOSE_L2_HIT_CORE], pmuValues_[Event::AR_FAR_L2_HIT_CORE], location);
@@ -735,9 +759,6 @@ void RoofLineOfA5::GmAndL2cache()
     uint64_t gmReadAndWriteData = SafeMulAddAll(gmReq, reqByte, location);
     uint64_t l2ReadAndWriteData = SafeMulAddAll(l2Req, reqByte, location);
     l2ReadAndWriteData = SafeAdd(l2ReadAndWriteData, gmReadAndWriteData, location);
-    // GM bandwidth in TB/s: Ascend950DT uses 4.0, Ascend950PR uses 1.6
-    const float gmBw = opBasicInfoObj_->GetSoc().find("Ascend950DT") == 0 ? 4.0f : 1.6f;
-    const float l2Bw = 8.8;
     vector<RoofLineData> roofLineDatas {
         {string(GmAndL2cacheUnit::GM), gmReadAndWriteData, gmBw},
         {string(GmAndL2cacheUnit::L2_CACHE), l2ReadAndWriteData, l2Bw},

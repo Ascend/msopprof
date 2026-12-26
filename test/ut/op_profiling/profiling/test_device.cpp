@@ -4255,7 +4255,7 @@ struct A6HeatMapContext {
 }
 
 TEST(A6MemoryHeatMap, published_mix_graph_and_tables_use_only_existing_cores_and_shared_builders) {
-    for (const auto &soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+    for (const auto &soc : {"Ascend960DT_966B8", "Ascend950DT_9591"}) {
         SCOPED_TRACE(soc);
         A6HeatMapContext ctx(soc);
         const bool isA6 = StartsWith(soc, "Ascend960");
@@ -4300,7 +4300,7 @@ TEST(A6MemoryHeatMap, published_mix_graph_and_tables_use_only_existing_cores_and
 }
 
 TEST(A6MemoryHeatMap, a5_a6_memorydetail_use_request_granularity_for_bandwidth) {
-    for (const auto *soc : {"Ascend960DT_966B8", "Ascend960PR_963A1", "Ascend950DT_9591"}) {
+    for (const auto *soc : {"Ascend960DT_966B8", "Ascend950DT_9591"}) {
         SCOPED_TRACE(soc);
         A6HeatMapContext ctx(soc);
         ctx.storage.memoryDetail_ = true;

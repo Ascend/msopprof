@@ -391,8 +391,6 @@ const std::map<ChipProductType, int> CLOCK_SPEED_SERIES_MAP{
     {ChipProductType::ASCEND960DT_968B7, 2200},
     {ChipProductType::ASCEND960DT_969B5, 2200},
     {ChipProductType::ASCEND960DT_969B7, 2200},
-    {ChipProductType::ASCEND960PR_963A1, 2200},
-    {ChipProductType::ASCEND960PR_969A1, 2200},
 };
 
 inline std::string GetPc2String(uint64_t pc)

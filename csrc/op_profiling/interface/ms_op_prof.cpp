@@ -209,7 +209,8 @@ void PrintDeviceHelp(ChipType chipType)
         << "                                              Use '|' between selectors; effective for on-device kernel "
            "replay."
         << std::endl;
-    if (chipType == Common::ChipType::ASCEND910B || chipType == Common::ChipType::ASCEND950) {
+    if (chipType == Common::ChipType::ASCEND910B || chipType == Common::ChipType::ASCEND950 ||
+        chipType == Common::ChipType::ASCEND960) {
         std::cout << "      --set <LEVEL>                         Predefined collection level to control profiling depth." << std::endl
                   << "                                              LEVEL: default|detailed|full" << std::endl
                   << "                                              default: collect 7 basic PMU metrics." << std::endl;

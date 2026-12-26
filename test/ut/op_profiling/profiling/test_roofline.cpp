@@ -647,3 +647,66 @@ TEST(RoofLine, generate_rooflines_a5_mix_operator_success)
     EXPECT_EQ(dtJsonData[4].at("title"), "GM/L2");
     checkGmAndL2Bandwidth(dtJsonData[4], 4.0f);
 }
+
+TEST(RoofLine, generate_rooflines_a6_mix_operator)
+{
+    unique_ptr<DataHandler> handler = Utility::MakeUnique<DataHandlerOf91095>(ChipType::ASCEND960, DefaultDeviceInfoForA6);
+    auto info = Utility::MakeShared<Visualize::OpBasicInfo>(handler);
+    auto pmu = Utility::MakeShared<Visualize::BasicPmu>(handler);
+    info->soc_ = "Ascend960DT_968B7";
+    info->opType_ = OpType::MIX;
+    info->duration_ = 100;
+    info->curFreq_ = "1700";
+    auto &cube = pmu->totalPmuData_[{0, "cube0"}];
+    cube.blockType = OpType::CUBE;
+    for (auto event : AIC_EVENTS_FOR_A6.at(MsprofMetrics::ROOFLINE)) {
+        cube.pmuEventValueMap[event] = 10;
+    }
+    auto &vec = pmu->totalPmuData_[{0, "vector0"}];
+    vec.blockType = OpType::VECTOR;
+    for (auto event : AIV_EVENTS_FOR_A6.at(MsprofMetrics::ROOFLINE)) {
+        vec.pmuEventValueMap[event] = 10;
+    }
+    Visualize::ComputeLoadBlockDetail cubeDetail;
+    cubeDetail.blockType = "cube0";
+    cubeDetail.operandRecordMap.simdMap[OperandType::DATA_F32].operands = 1000;
+    Visualize::ComputeLoadBlockDetail vecDetail;
+    vecDetail.blockType = "vector0";
+    vecDetail.operandRecordMap.simtMap[OperandType::DATA_F32].operands = 2048;
+    pmu->computeLoadBlockDetailVec_ = {cubeDetail, vecDetail};
+    unique_ptr<Visualize::PmuCalculator> calculator = Utility::MakeUnique<Visualize::PmuCalculatorA5>();
+    calculator->Init(pmu);
+
+    RoofLineOfA6 roofLine(1700, 64, info, pmu, calculator);
+    roofLine.RoofLineToJson();
+    const auto &charts = roofLine.visualRoofLineJson_.at("multiple_rooflines");
+    ASSERT_EQ(charts.size(), 5U);
+    EXPECT_FLOAT_EQ(charts[0].at("rooflines")[0].at("computility").get<float>(), 8192.0f * 1700 * 64 / 1000000);
+    EXPECT_FLOAT_EQ(charts[3].at("rooflines")[0].at("computility").get<float>(), 128.0f * 1700 * 64 / 1000000);
+    EXPECT_FLOAT_EQ(charts[3].at("rooflines")[0].at("point")[1].get<float>(), 2048.0f / 100 / 1000000);
+    const auto &lines = charts[4].at("rooflines");
+    ASSERT_EQ(lines.size(), 4U);
+    EXPECT_FLOAT_EQ(lines[0].at("bw").get<float>(), 7.7f);
+    EXPECT_FLOAT_EQ(lines[1].at("bw").get<float>(), 12.53f);
+
+    info->curFreq_ = "2000";
+    info->ratedFreq_ = "1900";
+    RoofLineOfA6 defaults(DefaultDeviceInfoForA6.aicoreFreq, DefaultDeviceInfoForA6.aiCoreNum,
+                        info, pmu, calculator);
+    defaults.RoofLineToJson();
+    EXPECT_EQ(defaults.freq_, 1800);
+    EXPECT_EQ(defaults.cubeNum_, 54);
+    EXPECT_EQ(defaults.vecNum_, 54);
+    EXPECT_EQ(defaults.visualRoofLineJson_.at("multiple_rooflines").size(), 5U);
+
+    vec.pmuEventValueMap.erase(static_cast<uint16_t>(Event::DCU_MISS_LDG));
+    RoofLineOfA6 missingEvent(1700, 64, info, pmu, calculator);
+    missingEvent.RoofLineToJson();
+    EXPECT_EQ(missingEvent.pmuValues_.at(Event::DCU_MISS_LDG), 0U);
+    EXPECT_EQ(missingEvent.visualRoofLineJson_.at("multiple_rooflines").size(), 5U);
+    vec.pmuEventValueMap[static_cast<uint16_t>(Event::DCU_MISS_LDG)] = 10;
+    pmu->computeLoadBlockDetailVec_.clear();
+    RoofLineOfA6 noOperands(1700, 64, info, pmu, calculator);
+    noOperands.RoofLineToJson();
+    EXPECT_TRUE(noOperands.visualRoofLineJson_.at("multiple_rooflines").empty());
+}

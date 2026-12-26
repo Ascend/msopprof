@@ -122,7 +122,7 @@ bool ResolveSet(const std::string &setName, ProfMetricsAbilityConfig &config,
                 ChipType chipType, std::string &errMsg)
 {
     const std::map<std::string, ProfMetricsSet> *setDefs = &SET_DEFINITIONS_A2A3;
-    if (chipType == ChipType::ASCEND950) {
+    if (chipType == ChipType::ASCEND950 || chipType == ChipType::ASCEND960) {
         setDefs = &SET_DEFINITIONS_A5;
     }
 
