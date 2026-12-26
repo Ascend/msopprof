@@ -18,6 +18,7 @@ English | [简体中文](README.md)
 
 <span style="font-size:14px;">
 
+🔹 **[Dec 19, 2026]**: MindStudio Ops Profiler 26.3.0 is released, featuring disassembly instruction display for on-board and simulated hotspot charts, operator summary aggregation and multi-threaded on-board parsing, and AIC Metrics preset collection. For details, see [Release Notes](https://gitcode.com/Ascend/msopprof/releases/tag/tag_MindStudio_26.3.0.B090_001).  
 🔹 **[Dec 31, 2025]**: MindStudio Ops Profiler is fully open-source.
 
 </span>
