@@ -1281,6 +1281,212 @@ TEST(DataVisualize, merge_trace_json_ignores_invalid_warp_payload) {
     EXPECT_EQ(baseTrace, beforeMerge);
 }
 
+TEST(DataVisualize, split_crossing_events_reuses_tracks_and_preserves_event_data) {
+    nlohmann::json events = nlohmann::json::array();
+    auto add = [&](int start, int duration) {
+        events.push_back({{"ph", "X"}, {"pid", 1}, {"tid", "MTE1"}, {"ts", start}, {"dur", duration}});
+    };
+    add(5, 10);
+    add(0, 10);
+    add(1, 2); // nested
+    add(15, 10);
+    add(20, 10);
+    events.push_back({{"ph", "s"}, {"pid", 1}, {"tid", "MTE1"}, {"ts", 5}, {"id", 7}});
+    events.push_back({{"ph", "M"}, {"pid", 1}, {"tid", "MTE1"}, {"name", "thread_name"}, {"args", {{"name", "MTE1"}}}});
+    auto expected = events;
+    for (auto &event : expected) {
+        event["tid"] = "MTE1_1";
+    }
+    expected[0]["tid"] = "MTE1_2";
+    expected[4]["tid"] = "MTE1_2";
+    expected.back()["args"]["name"] = "MTE1_1";
+    expected.push_back(
+        {{"ph", "M"}, {"pid", 1}, {"tid", "MTE1_2"}, {"name", "thread_name"}, {"args", {{"name", "MTE1_2"}}}});
+    for (int lane = 0; lane < 2; ++lane) {
+        nlohmann::json metadata = {{"ph", "M"}, {"pid", 1}, {"tid", "MTE1_" + std::to_string(lane + 1)},
+            {"name", "thread_sort_index"}, {"args", {{"sort_index", lane}}}};
+        expected.insert(expected.begin() + lane, metadata);
+    }
+
+    DataVisualize::NormalizeCrossingTimeline(events);
+    EXPECT_EQ(events, expected);
+}
+
+TEST(DataVisualize, split_lane_numbers_skip_names_in_use_by_the_same_process) {
+    nlohmann::json events = nlohmann::json::array({
+        {{"ph", "X"}, {"pid", 1}, {"tid", "MTE1"}, {"ts", 0}, {"dur", 10}},
+        {{"ph", "X"}, {"pid", 1}, {"tid", "MTE1"}, {"ts", 5}, {"dur", 10}},
+        {{"ph", "X"}, {"pid", 1}, {"tid", "MTE1_1"}, {"ts", 0}, {"dur", 1}},
+        {{"ph", "X"}, {"pid", 2}, {"tid", "MTE1_2"}, {"ts", 0}, {"dur", 1}},
+    });
+    auto expected = events;
+    expected[0]["tid"] = "MTE1_2";
+    expected[1]["tid"] = "MTE1_3";
+    DataVisualize::NormalizeCrossingTimeline(events);
+    ASSERT_EQ(events.size(), expected.size() + 3);
+    EXPECT_EQ(events[0]["tid"], "MTE1_2");
+    EXPECT_EQ(events[1]["tid"], "MTE1_3");
+    EXPECT_TRUE(std::equal(expected.begin(), expected.end(), events.begin() + 2));
+}
+
+TEST(DataVisualize, split_checks_raw_and_perfetto_intervals_and_reuses_two_lanes) {
+    nlohmann::json events = nlohmann::json::array();
+    auto add = [&](const char *name, double start, double dur) {
+        events.push_back({{"ph", "X"}, {"pid", 1}, {"tid", "MTE1"}, {"name", name}, {"ts", start}, {"dur", dur}});
+    };
+    // The first two cross only in the source trace. The next two touch there but cross at [7,20), [19,32) ns.
+    add("raw A", 0, 0.0012);
+    add("raw B", 0.0011, 0.0013);
+    add("A", 11.0f / 1650, 21.0f / 1650);
+    add("B", 32.0f / 1650, 21.0f / 1650);
+    // MatMul core4: the nested load ends one nanosecond after RLS_BUF in Perfetto.
+    add("LOAD_L1_TO_L0B_2DV2", 11.234545707702637, 0.09575757384300232);
+    add("RLS_BUF", 9.288484573364258, 2.042424201965332);
+    // The raw slices touch at this timestamp, beyond the range of exact integer nanoseconds in a double.
+    add("large A", 10000000000001.0, 0.0025);
+    add("large B", 10000000000001.002, 0.002);
+    events.push_back({{"ph", "f"}, {"pid", 1}, {"tid", "MTE1"}, {"ts", 11.234545707702637}, {"id", 7}});
+    auto expected = events;
+    for (auto &event : expected) {
+        event["tid"] = "MTE1_1";
+    }
+    for (size_t index : {1U, 3U, 4U, 7U}) {
+        expected[index]["tid"] = "MTE1_2";
+    }
+
+    DataVisualize::NormalizeCrossingTimeline(events);
+    ASSERT_EQ(events.size(), expected.size() + 2);
+    EXPECT_EQ(nlohmann::json(events.begin() + 2, events.end()), expected);
+}
+
+namespace {
+void ExpectBiuPairOnSeparateLanes(int firstStart, int firstDuration, int secondStart, int secondDuration) {
+    const auto instruction = [](int startCycle, int durationCycles) -> nlohmann::json {
+        constexpr float frequencyMHz = 1650.0f;
+        return {{"ph", "X"}, {"pid", "core4.cubecore"}, {"tid", "MTE1"}, {"ts", startCycle / frequencyMHz},
+            {"dur", durationCycles / frequencyMHz}};
+    };
+    auto first = instruction(firstStart, firstDuration);
+    auto second = instruction(secondStart, secondDuration);
+    auto events = nlohmann::json::array({second, first}); // also check that input order is preserved
+
+    DataVisualize::NormalizeCrossingTimeline(events);
+
+    first["tid"] = "MTE1_1";
+    second["tid"] = "MTE1_2";
+    ASSERT_EQ(events.size(), 4U);
+    EXPECT_EQ(events.at(2), second);
+    EXPECT_EQ(events.at(3), first);
+}
+}
+
+TEST(DataVisualize, splits_touching_instructions_when_perfetto_rounding_creates_a_crossing) {
+    // The instructions touch at cycle 32. Perfetto imports them as [7,20) and [19,32) ns.
+    ExpectBiuPairOnSeparateLanes(11, 21, 32, 21);
+}
+
+TEST(DataVisualize, splits_nested_matmul_instructions_when_perfetto_rounding_creates_a_crossing) {
+    // RLS_BUF contains LOAD_L1_TO_L0B_2DV2 in cycles. Their rounded ends are 11330 and 11331 ns.
+    ExpectBiuPairOnSeparateLanes(15326, 3370, 18537, 158);
+}
+
+TEST(DataVisualize, rounded_equal_starts_zero_duration_nesting_and_touching_can_share_one_lane) {
+    nlohmann::json events = nlohmann::json::array();
+    auto add = [&](double start, double dur) {
+        events.push_back({{"ph", "X"}, {"pid", 1}, {"tid", "MTE1"}, {"ts", start}, {"dur", dur}});
+    };
+    add(0.01051, 0.00060); // [11,12) ns
+    add(0.01120, 0.00500); // [11,16) ns, same rounded start with a later end
+    add(0.01200, 0.00025); // [12,12) ns
+    add(0.01300, 0.00200); // [13,15) ns, nested in the second slice
+    add(0.01700, 0.00100); // [17,18) ns
+    add(0.01801, 0.00100); // [18,19) ns
+    const auto expected = events;
+
+    DataVisualize::NormalizeCrossingTimeline(events);
+    EXPECT_EQ(events, expected);
+}
+
+TEST(DataVisualize, split_sibling_tracks_have_consecutive_sort_indices_within_each_core) {
+    nlohmann::json events = nlohmann::json::array();
+    for (auto pipe : {"MTE2", "CUBE", "MTE1"}) {
+        events.push_back({{"ph", "X"}, {"pid", "core1"}, {"tid", pipe}, {"ts", 0}, {"dur", 10}});
+        events.push_back({{"ph", "X"}, {"pid", "core1"}, {"tid", pipe}, {"ts", 5}, {"dur", 10}});
+    }
+    events.push_back({{"ph", "M"}, {"pid", "core1"}, {"tid", "MTE2"}, {"name", "thread_sort_index"},
+        {"args", {{"sort_index", -5}}}});
+    events.push_back({{"ph", "X"}, {"pid", "core0"}, {"tid", "MTE2"}, {"ts", 0}, {"dur", 1}});
+    const auto otherCore = events.back();
+    DataVisualize::NormalizeCrossingTimeline(events);
+    EXPECT_EQ(events.back(), otherCore);
+
+    std::map<std::string, int> indices;
+    for (const auto &event : events) {
+        if (event.value("name", "") == "thread_sort_index") {
+            EXPECT_EQ(event["pid"], "core1");
+            EXPECT_TRUE(
+                indices.emplace(event.at("tid").get<std::string>(), event["args"]["sort_index"].get<int>()).second);
+        }
+    }
+    ASSERT_EQ(indices.size(), 6U);
+    EXPECT_EQ(indices.at("MTE2_1"), 0);
+    for (auto pipe : {"CUBE", "MTE1", "MTE2"}) {
+        EXPECT_EQ(indices.at(std::string(pipe) + "_2"), indices.at(std::string(pipe) + "_1") + 1);
+    }
+}
+
+TEST(DataVisualize, split_lanes_are_declared_in_numeric_order_across_cores_before_instructions) {
+    nlohmann::json events = nlohmann::json::array();
+    auto add = [&](int core, const char *pipe, int ts) {
+        events.push_back({{"pid", core}, {"tid", pipe}, {"ph", "X"}, {"ts", ts}, {"dur", 20}});
+    };
+    for (int ts = 0; ts < 2; ++ts) {
+        add(0, "MTE2", ts);
+        add(0, "CUBE", ts);
+    }
+    for (int ts = 0; ts < 10; ++ts) {
+        add(1, "CUBE", ts);
+    }
+    DataVisualize::NormalizeCrossingTimeline(events);
+    std::vector<std::string> firstSeen;
+    for (const auto &event : events) {
+        if (event["ph"] != "M") {
+            break;
+        }
+        const auto tid = event.at("tid").get<std::string>();
+        if (std::find(firstSeen.begin(), firstSeen.end(), tid) == firstSeen.end()) {
+            firstSeen.push_back(tid);
+        }
+    }
+    std::vector<std::string> expected;
+    for (int lane = 1; lane <= 10; ++lane) {
+        expected.push_back("CUBE_" + std::to_string(lane));
+    }
+    expected.push_back("MTE2_1");
+    expected.push_back("MTE2_2");
+    EXPECT_EQ(firstSeen, expected);
+}
+
+TEST(DataVisualize, writes_separate_trace_even_without_crossing) {
+    const std::string outputPath = "./test_lane_split_trace_ut";
+    const std::string splitPath = outputPath + "/dump/trace_sep.json";
+    nlohmann::json trace = {{"traceEvents",
+        nlohmann::json::array({
+            {{"ph", "X"}, {"pid", 0}, {"tid", "pipe"}, {"ts", 0}, {"dur", 10}},
+        })}};
+    const auto original = trace;
+    DataVisualize::WriteLaneSplitTraceJson(outputPath, trace);
+    std::ifstream input(splitPath);
+    ASSERT_TRUE(input.good());
+    nlohmann::json result;
+    input >> result;
+    EXPECT_EQ(result, original);
+    EXPECT_EQ(trace, original);
+    std::remove(splitPath.c_str());
+    std::remove((outputPath + "/dump").c_str());
+    std::remove(outputPath.c_str());
+}
+
 /**
  * |  用例集  | LcclTimelineParser
  * | 测试函数 | LcclTimelineParser::ProcessAicoreData

@@ -67,6 +67,10 @@ public:
 private:
     void GenerateTimeline(const std::string &outputPath, const Common::ProfMetricsAbilityConfig &metrics);
     static void MergeTraceJson(nlohmann::json &dst, nlohmann::json src);
+    // 将同轨道部分重叠的完整事件拆到独立泳道
+    static void NormalizeCrossingTimeline(nlohmann::json &traceEvents);
+    // 保持trace.json为原始流水,拆泳道版本单独落盘到dump目录
+    static void WriteLaneSplitTraceJson(const std::string &outputPath, nlohmann::json laneSplitJson);
 
     std::shared_ptr<OpBasicInfo> &opBasicInfo_;
     std::unique_ptr<StorageAccess> &storageAccess_;
