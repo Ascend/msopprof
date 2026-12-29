@@ -3,12 +3,12 @@
 <div align="center">
 <p><b><span style="font-size:24px;">Ascend AI Operator Tuning Tool</span></b></p>
 
- [![License](https://badgen.net/badge/快速入门/QuickStart/blue)](./docs/en/quick_start/msopprof_quick_start.md)
- [![License](https://badgen.net/badge/精确搜索/ReadTheDocs/blue)](https://mindstudio-operator-tools-docs.readthedocs.io/zh-cn/latest/)
- [![License](https://badgen.net/badge/AI问答/DeepWiki/blue)](https://deepwiki.com/mindstudio-docs/master)
- [![License](https://badgen.net/badge/AI问答/ZRead/blue)](https://zread.ai/mindstudio-docs/master)
- [![License](https://badgen.net/badge/昇腾社区/Community/blue)](https://www.hiascend.com/eng/developer/software/mindstudio)
- [![License](https://badgen.net/badge/报告问题/Issues/blue)](https://gitcode.com/Ascend/msopprof/issues)
+ [![Quick Start](https://badgen.net/badge/Quick%20Start/QuickStart/blue)](docs/en/quick_start/msopprof_quick_start.md)
+ [![AI Q&A (DeepWiki)](https://badgen.net/badge/AI%20Q%26A/DeepWiki/blue)](https://deepwiki.com/mindstudio-docs/master) 
+ [![AI Q&A (ZRead)](https://badgen.net/badge/AI%20Q%26A/ZRead/blue)](https://zread.ai/mindstudio-docs/master) 
+ [![Exact Search](https://badgen.net/badge/Exact%20Search/ReadTheDocs/blue)](https://mindstudio-docs-master.readthedocs.io/zh-cn/latest/) 
+ [![Ascend Community](https://badgen.net/badge/Ascend%20Community/Community/blue)](https://www.hiascend.com/eng/developer/software/mindstudio) 
+ [![Report Issues](https://badgen.net/badge/Report%20Issues/Issues/blue)](https://gitcode.com/Ascend/msopprof/issues) 
 
 </div>
 

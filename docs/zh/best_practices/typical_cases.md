@@ -34,7 +34,7 @@
 
 ## C API SIMD VF 流水诊断案例
 
-[sample_simd_vf_double_buffer](../../../example/sample_simd_vf_double_buffer/README.md) 提供 `dav-3510` 上数值正确、存在性能瑕疵的 SIMD VF 流水诊断案例，包含 `[16,8192]` half、单核算子、输入/golden 生成、精度校验和数据契约测试。工程只提供待诊断实现，可作为 msagent 空泡分析 Skill 的输入，从本次仿真指令、同步与源码形成优化建议并通过最小实验验证。
+[sample_simd_vf_double_buffer](../../../example/sample_simd_vf_double_buffer/README.md) 提供 `dav-3510` 上数值正确、存在性能瑕疵的 SIMD VF 流水诊断案例，包含 `[16,8192]` half、单核算子、输入/golden 生成、精度校验和数据契约测试。工程只提供待诊断实现，可作为 msAgent 空泡分析 Skill 的输入，从本次仿真指令、同步与源码形成优化建议并通过最小实验验证。
 
 该工程使用 `__simd_vf__`，与 `example/sample_double_buffer` 的 TPipe/TQue VectorAdd 案例独立，不代表 SIMT 或全产品验证；构建、数据和分析步骤见案例 README。
 

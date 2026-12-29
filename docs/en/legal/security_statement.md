@@ -22,7 +22,7 @@ echo 2 > /proc/sys/kernel/randomize_va_space
 
 ## File Permission Control
 
- 1. When providing input files to the tool, it is recommended that the file owner matches the process owner of the tool and that file permissions restrict write access for `group` and `others`. By default, tool files written to the drive are not writable by group users and other users. You can manually control the permissions for the generated files as needed.
+ 1. When providing input files to the tool, it is recommended that the file owner matches the process owner of the tool and that file permissions restrict write access for `group` and `others`. By default, files written to disk by the tool are not writable by group users and other users. You can manually control the permissions for the generated files as needed.
 
  2. Proper permission control is essential during installation and use. For details, see the following table.
 
@@ -64,7 +64,7 @@ For details, see [MindStudio Vulnerability Handling Mechanism Description](./vul
 
 ## Runtime Security
 
-1. When loading a dataset that exceeds available memory, or when monitoring runs too long and generated data fills the available drive space, the tool may exit unexpectedly.
+1. When loading a dataset that exceeds available memory, or when monitoring runs too long and generated data fills the available disk space, the tool may exit unexpectedly.
 
 2. If an exception occurs during operation, the tool will exit the process and print error messages. This is expected behavior. You are advised to locate the specific cause of the error based on the error prompts, such as by viewing log files or result files generated during the collection and parsing process.
 

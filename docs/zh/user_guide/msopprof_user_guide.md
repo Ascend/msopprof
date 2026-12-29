@@ -605,7 +605,7 @@ MindStudio Insight具体操作和详细字段解释请参考《MindStudio Insigh
 
 ![](../figures/1-2.png)
 
-支持用户通过[AscendC::MarkStamp接口](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta2/API/ascendcopapi/atlasascendc_api_07_00264.html)在算子kernel侧任意代码处进行流水图打点，用以标识流水范围。使用接口在vector打上一个id为13的点，会在图上的scalar单元和vector单元展示MarkStamp13，具体请参见[**图 9-1**  自定义打点图](#自定义打点图)。
+支持用户通过[AscendC::MarkStamp接口](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/zh/api/SIMD-API/basic_api/debug_interface/performance_stats/MarkStamp.md)在算子kernel侧任意代码处进行流水图打点，用以标识流水范围。使用接口在vector打上一个id为13的点，会在图上的scalar单元和vector单元展示MarkStamp13，具体请参见[**图 9-1**  自定义打点图](#自定义打点图)。
 
 **图 9-1**  自定义打点图<a id="自定义打点图"></a>
 
